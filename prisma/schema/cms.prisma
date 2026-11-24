@@ -1,0 +1,130 @@
+// ─── Website CMS: pages, blog, FAQs, reviews (PRD §4, §7.12) ────────────────
+
+enum PublishStatus {
+  DRAFT
+  SCHEDULED
+  PUBLISHED
+  ARCHIVED
+}
+
+enum ReviewSource {
+  INTERNAL // post-clean rating from a verified booking
+  GOOGLE
+}
+
+enum ReviewStatus {
+  PENDING
+  PUBLISHED
+  HIDDEN
+}
+
+/// Marketing and service pages built from content blocks. Locale-ready for French later.
+model CmsPage {
+  id             String        @id @default(uuid()) @db.Uuid
+  slug           String // "cleaning-services/deep-cleaning"
+  locale         String        @default("en-CA")
+  title          String
+  blocks         Json          @default("[]")
+  status         PublishStatus @default(DRAFT)
+  publishedAt    DateTime?     @db.Timestamptz(3)
+  serviceId      String?       @db.Uuid
+  cityId         String?       @db.Uuid
+  seoTitle       String?
+  seoDescription String?
+  ogImageKey     String?
+  /// JSON-LD overrides (Service, LocalBusiness, BreadcrumbList)
+  schemaJson     Json?
+  createdAt      DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime      @updatedAt @db.Timestamptz(3)
+  createdById    String?       @db.Uuid
+  deletedAt      DateTime?     @db.Timestamptz(3)
+
+  service Service? @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  city    City?    @relation(fields: [cityId], references: [id], onDelete: SetNull)
+
+  @@unique([slug, locale])
+  @@index([status])
+}
+
+model BlogPost {
+  id             String        @id @default(uuid()) @db.Uuid
+  slug           String
+  locale         String        @default("en-CA")
+  title          String
+  excerpt        String?
+  body           Json          @default("[]")
+  coverImageKey  String?
+  coverImageAlt  String?
+  authorName     String?
+  category       String?
+  tags           String[]      @default([])
+  status         PublishStatus @default(DRAFT)
+  publishedAt    DateTime?     @db.Timestamptz(3)
+  seoTitle       String?
+  seoDescription String?
+  createdAt      DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime      @updatedAt @db.Timestamptz(3)
+  createdById    String?       @db.Uuid
+  deletedAt      DateTime?     @db.Timestamptz(3)
+
+  @@unique([slug, locale])
+  @@index([status, publishedAt])
+}
+
+model Faq {
+  id          String        @id @default(uuid()) @db.Uuid
+  question    String
+  answer      String
+  category    String // "Booking", "Pricing", "Our cleaners"…
+  serviceId   String?       @db.Uuid
+  locale      String        @default("en-CA")
+  status      PublishStatus @default(PUBLISHED)
+  /// Show in the home-page teaser (top 5).
+  featured    Boolean       @default(false)
+  sortOrder   Int           @default(0)
+  createdAt   DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime      @updatedAt @db.Timestamptz(3)
+  createdById String?       @db.Uuid
+  deletedAt   DateTime?     @db.Timestamptz(3)
+
+  service Service? @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+
+  @@index([status, category, sortOrder])
+}
+
+model Review {
+  id             String       @id @default(uuid()) @db.Uuid
+  source         ReviewSource
+  status         ReviewStatus @default(PENDING)
+  rating         Int // 1–5
+  title          String?
+  body           String
+  authorName     String
+  authorLocation String? // "Leslieville"
+  jobId          String?      @unique @db.Uuid
+  clientId       String?      @db.Uuid
+  serviceId      String?      @db.Uuid
+  cityId         String?      @db.Uuid
+  externalId     String?      @unique // Google review id
+  /// Placeholder copy clearly marked as sample; never shown in production.
+  isSample       Boolean      @default(false)
+  /// Client ticked "you may publish my review" (required before an internal review can go live).
+  publishConsent Boolean      @default(false)
+  /// Shown first on the home, service and city pages.
+  featured       Boolean      @default(false)
+  moderatedAt    DateTime?    @db.Timestamptz(3)
+  moderatedById  String?      @db.Uuid
+  reviewedAt     DateTime     @db.Timestamptz(3)
+  publishedAt    DateTime?    @db.Timestamptz(3)
+  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime     @updatedAt @db.Timestamptz(3)
+  deletedAt      DateTime?    @db.Timestamptz(3)
+
+  job     Job?     @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  client  Client?  @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  service Service? @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  city    City?    @relation(fields: [cityId], references: [id], onDelete: SetNull)
+
+  @@index([status, featured, rating])
+  @@index([serviceId])
+}

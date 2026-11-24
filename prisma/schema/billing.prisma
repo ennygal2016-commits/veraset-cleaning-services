@@ -1,0 +1,193 @@
+// ─── Invoices, payments, refunds, credit notes (PRD §7.8) ───────────────────
+
+enum InvoiceStatus {
+  DRAFT
+  SENT
+  PARTIAL
+  PAID
+  OVERDUE
+  VOID
+  REFUNDED
+}
+
+enum PaymentMethod {
+  CARD
+  INTERAC
+  CHEQUE
+  CASH
+  ACCOUNT_CREDIT
+  GIFT_CARD
+}
+
+enum PaymentStatus {
+  PENDING
+  /// Off-session charge needs 3-D Secure: the client was emailed an authentication link
+  REQUIRES_ACTION
+  SUCCEEDED
+  FAILED
+  REFUNDED
+  PARTIALLY_REFUNDED
+}
+
+/// What an invoice line is for (QuickBooks item mapping, late-fee idempotency).
+enum InvoiceLineKind {
+  SERVICE
+  ADDON
+  FEE
+  LATE_FEE
+  ADJUSTMENT
+}
+
+enum RefundStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+}
+
+enum CreditNoteStatus {
+  ISSUED
+  APPLIED
+  VOID
+}
+
+model Invoice {
+  id              String        @id @default(uuid()) @db.Uuid
+  number          String        @unique // INV-2026-00001
+  clientId        String        @db.Uuid
+  status          InvoiceStatus @default(DRAFT)
+  issueDate       DateTime      @db.Date
+  dueDate         DateTime      @db.Date
+  periodStart     DateTime?     @db.Date // consolidated monthly invoices
+  periodEnd       DateTime?     @db.Date
+  subtotalCents   Int
+  discountCents   Int           @default(0)
+  taxCents        Int
+  totalCents      Int
+  amountPaidCents Int           @default(0)
+  /// Applied credit notes (reduce the balance without cash)
+  creditedCents   Int           @default(0)
+  currency        String        @default("CAD")
+  taxRateBps      Int           @default(1300) // Ontario HST 13%
+  /// Bill-to snapshot { name, line1, line2, city, province, postalCode, email }: kept when the client is anonymised
+  billTo          Json?
+  hstNumber       String? // snapshot of the registration number printed on the invoice
+  promoId         String?       @db.Uuid
+  notes           String?
+  stripeInvoiceId String?       @unique
+  externalId      String? // QuickBooks / Xero id
+  sentAt          DateTime?     @db.Timestamptz(3)
+  paidAt          DateTime?     @db.Timestamptz(3)
+  voidedAt        DateTime?     @db.Timestamptz(3)
+  lastReminderAt  DateTime?     @db.Timestamptz(3)
+  reminderCount   Int           @default(0) // dunning at 3, 7, 14 days overdue
+  /// Off-session card charges tried (auto-pay on issue + dunning retries)
+  chargeAttempts  Int           @default(0)
+  lastChargeAt    DateTime?     @db.Timestamptz(3)
+  lastChargeError String?
+  pdfKey          String?
+  createdAt       DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime      @updatedAt @db.Timestamptz(3)
+  createdById     String?       @db.Uuid
+  deletedAt       DateTime?     @db.Timestamptz(3)
+
+  client      Client        @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  promo       Promo?        @relation(fields: [promoId], references: [id], onDelete: SetNull)
+  lines       InvoiceLine[]
+  jobs        Job[]
+  payments    Payment[]
+  creditNotes CreditNote[]
+
+  @@index([status, dueDate])
+  @@index([clientId, issueDate])
+}
+
+model InvoiceLine {
+  id             String          @id @default(uuid()) @db.Uuid
+  invoiceId      String          @db.Uuid
+  jobId          String?         @db.Uuid
+  description    String
+  quantity       Int             @default(1)
+  unitPriceCents Int
+  totalCents     Int
+  taxable        Boolean         @default(true)
+  kind           InvoiceLineKind @default(SERVICE)
+  /// Catalogue service (QuickBooks item mapping); null for fees and adjustments
+  serviceId      String?         @db.Uuid
+  sortOrder      Int             @default(0)
+  createdAt      DateTime        @default(now()) @db.Timestamptz(3)
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  job     Job?    @relation(fields: [jobId], references: [id], onDelete: SetNull)
+
+  @@index([invoiceId, sortOrder])
+  @@index([jobId])
+}
+
+model Payment {
+  id            String        @id @default(uuid()) @db.Uuid
+  invoiceId     String?       @db.Uuid // null = deposit / pre-authorisation before invoicing
+  clientId      String        @db.Uuid
+  amountCents   Int
+  method        PaymentMethod
+  status        PaymentStatus @default(PENDING)
+  processor     String? // "stripe"
+  processorId   String?       @unique // Stripe PaymentIntent id
+  reference     String? // Interac reference, cheque number
+  giftCardId    String?       @db.Uuid
+  isDeposit     Boolean       @default(false)
+  /// Tip added with a rating (jobId set); not part of any invoice
+  isTip         Boolean       @default(false)
+  jobId         String?       @db.Uuid
+  failureReason String?
+  receivedAt    DateTime?     @db.Timestamptz(3)
+  createdAt     DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime      @updatedAt @db.Timestamptz(3)
+  createdById   String?       @db.Uuid
+
+  invoice  Invoice?  @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  client   Client    @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  giftCard GiftCard? @relation(fields: [giftCardId], references: [id], onDelete: SetNull)
+  job      Job?      @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  refunds  Refund[]
+
+  @@index([invoiceId])
+  @@index([clientId, receivedAt])
+  @@index([status])
+}
+
+model Refund {
+  id          String       @id @default(uuid()) @db.Uuid
+  paymentId   String       @db.Uuid
+  amountCents Int
+  reason      String?
+  status      RefundStatus @default(PENDING)
+  processorId String?      @unique // Stripe Refund id
+  refundedAt  DateTime?    @db.Timestamptz(3)
+  createdAt   DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime     @updatedAt @db.Timestamptz(3)
+  createdById String?      @db.Uuid
+
+  payment Payment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+
+  @@index([paymentId])
+}
+
+model CreditNote {
+  id          String           @id @default(uuid()) @db.Uuid
+  number      String           @unique // CN-2026-0001
+  clientId    String           @db.Uuid
+  invoiceId   String?          @db.Uuid
+  amountCents Int
+  taxCents    Int              @default(0)
+  reason      String
+  status      CreditNoteStatus @default(ISSUED)
+  appliedAt   DateTime?        @db.Timestamptz(3)
+  createdAt   DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime         @updatedAt @db.Timestamptz(3)
+  createdById String?          @db.Uuid
+
+  client  Client   @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  invoice Invoice? @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+
+  @@index([clientId])
+}

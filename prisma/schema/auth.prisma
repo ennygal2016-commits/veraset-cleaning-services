@@ -1,0 +1,175 @@
+// ─── Auth.js (NextAuth v5) + RBAC ───────────────────────────────────────────
+
+enum UserStatus {
+  INVITED
+  ACTIVE
+  SUSPENDED
+  DEACTIVATED
+}
+
+model User {
+  id                   String     @id @default(uuid()) @db.Uuid
+  name                 String?
+  email                String     @unique
+  emailVerified        DateTime?  @db.Timestamptz(3)
+  image                String?
+  phone                String?
+  passwordHash         String?
+  status               UserStatus @default(ACTIVE)
+  twoFactorSecretEnc   String? // TOTP secret, encrypted
+  twoFactorEnabledAt   DateTime?  @db.Timestamptz(3)
+  /// sha256 hashes of unused one-time backup codes
+  twoFactorBackupCodes String[]   @default([])
+  /// Last accepted TOTP time step — rejects replay of the same code
+  twoFactorLastStep    Int?
+  /// Settings → Users: require TOTP for this person even when none of their roles does.
+  mfaRequired          Boolean    @default(false)
+  lastLoginAt          DateTime?  @db.Timestamptz(3)
+  /// Staff/office channel choices per notification event: { "shift.changed": { sms: false } }
+  notificationPrefs    Json?
+  locale               String     @default("en-CA")
+  createdAt            DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime   @updatedAt @db.Timestamptz(3)
+  createdById          String?    @db.Uuid
+  deletedAt            DateTime?  @db.Timestamptz(3)
+
+  accounts        Account[]
+  sessions        Session[]
+  passwordResets  PasswordResetToken[]
+  roles           UserRole[]
+  staff           Staff?
+  contact         Contact?
+  leadsOwned      Lead[]               @relation("LeadOwner")
+  leadActivity    LeadActivity[]
+  tasks           Task[]               @relation("TaskAssignee")
+  walkthroughs    Walkthrough[]        @relation("WalkthroughAssignee")
+  tickets         Ticket[]             @relation("TicketAssignee")
+  notifications   Notification[]
+  privacyRequests PrivacyRequest[]
+  auditLogs       AuditLog[]
+  consents        ConsentRecord[]
+
+  @@index([status])
+}
+
+model Account {
+  id                String   @id @default(uuid()) @db.Uuid
+  userId            String   @db.Uuid
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?  @db.Text
+  access_token      String?  @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?  @db.Text
+  session_state     String?
+  createdAt         DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime @updatedAt @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id            String    @id @default(uuid()) @db.Uuid
+  sessionToken  String    @unique
+  userId        String    @db.Uuid
+  expires       DateTime  @db.Timestamptz(3)
+  ipAddress     String?
+  userAgent     String?
+  /// "password" | "magic-link". Admin sessions also enforce a 30-minute idle timeout.
+  method        String?
+  lastActiveAt  DateTime  @default(now()) @db.Timestamptz(3)
+  /// Set once the second factor is verified; null = 2FA still pending for roles that require it
+  mfaVerifiedAt DateTime? @db.Timestamptz(3)
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expires]) // expired-session cleanup
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime @db.Timestamptz(3)
+
+  @@unique([identifier, token])
+}
+
+/// System roles: OWNER, OFFICE_MANAGER, FINANCE, TEAM_LEAD, CLEANER, CLIENT, CLIENT_CONTACT. Custom roles allowed.
+model Role {
+  id          String   @id @default(uuid()) @db.Uuid
+  key         String   @unique
+  name        String
+  description String?
+  isSystem    Boolean  @default(false)
+  /// Admin roles must enrol TOTP before reaching /admin.
+  requires2fa Boolean  @default(false)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+  createdById String?  @db.Uuid
+
+  permissions RolePermission[]
+  users       UserRole[]
+}
+
+/// Permission keys are "module.action", e.g. "jobs.edit", "staff.sin.reveal".
+model Permission {
+  id          String   @id @default(uuid()) @db.Uuid
+  key         String   @unique
+  module      String
+  action      String
+  description String?
+  /// Sensitive-field permissions (SIN, bank, access codes) need their own grant + audit on use.
+  sensitive   Boolean  @default(false)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  roles RolePermission[]
+
+  @@index([module])
+}
+
+model RolePermission {
+  roleId       String   @db.Uuid
+  permissionId String   @db.Uuid
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+}
+
+model UserRole {
+  userId    String   @db.Uuid
+  roleId    String   @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@index([roleId])
+}
+
+/// Single-use password reset token. Only the sha256 hash is stored.
+model PasswordResetToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique
+  expiresAt DateTime  @db.Timestamptz(3)
+  usedAt    DateTime? @db.Timestamptz(3)
+  ipAddress String?
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}

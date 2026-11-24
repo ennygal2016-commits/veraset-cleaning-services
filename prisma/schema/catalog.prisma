@@ -1,0 +1,274 @@
+// ─── Services, add-ons, versioned pricing, promos, gift cards, referrals (PRD §5) ──
+
+enum PropertyType {
+  HOUSE
+  TOWNHOUSE
+  CONDO
+  APARTMENT
+  OFFICE
+  RETAIL
+  CLINIC
+  COMMERCIAL
+  OTHER
+}
+
+enum Frequency {
+  ONE_TIME
+  WEEKLY
+  BIWEEKLY
+  EVERY_4_WEEKS
+  MONTHLY
+  CUSTOM
+}
+
+enum SizeBand {
+  UNDER_1000
+  SQFT_1000_1499
+  SQFT_1500_1999
+  SQFT_2000_2999
+  SQFT_3000_PLUS
+}
+
+enum ServiceCategory {
+  RESIDENTIAL
+  COMMERCIAL
+}
+
+enum PricingModel {
+  SIZE_BAND // residential: base by size band + rooms
+  PER_SQFT
+  HOURLY
+  FLAT_MONTHLY
+  CUSTOM_QUOTE
+}
+
+enum PricingRuleType {
+  BASE_PRICE
+  PER_BEDROOM
+  PER_BATHROOM
+  DIRTINESS_SURCHARGE
+  PET_SURCHARGE
+  WEEKEND_SURCHARGE
+  HOLIDAY_SURCHARGE
+  SAME_DAY_SURCHARGE
+  NEXT_DAY_SURCHARGE
+  ZONE_SURCHARGE
+  FREQUENCY_DISCOUNT
+  MINIMUM_PRICE
+  MINIMUM_MINUTES
+  LABOUR_MINUTES
+}
+
+enum AmountType {
+  FIXED_CENTS
+  PERCENT_BPS
+  MINUTES
+}
+
+enum PromoType {
+  PERCENT
+  FIXED
+}
+
+enum GiftCardStatus {
+  PENDING // bought online, payment not confirmed yet
+  ACTIVE
+  REDEEMED
+  EXPIRED
+  VOID
+}
+
+enum ReferralStatus {
+  PENDING
+  QUALIFIED
+  REWARDED
+  EXPIRED
+  FLAGGED // fraud check hit: the office decides
+  REJECTED
+}
+
+model Service {
+  id                  String          @id @default(uuid()) @db.Uuid
+  slug                String          @unique
+  name                String
+  shortDescription    String? // "Upkeep", "Top to bottom"
+  description         String?
+  category            ServiceCategory
+  pricingModel        PricingModel    @default(SIZE_BAND)
+  bookableOnline      Boolean         @default(true)
+  active              Boolean         @default(true)
+  taxable             Boolean         @default(true)
+  defaultTeamSize     Int             @default(2)
+  requiredSkill       String? // e.g. "post-construction"
+  checklistTemplateId String?         @db.Uuid
+  // Marketing copy (/cleaning-services/[slug])
+  eyebrow             String? // "Residential · One-time"
+  heroTitle           String?
+  heroIntro           String?
+  cardDescription     String? // services grid blurb
+  typicalHoursMin     Int?
+  typicalHoursMax     Int?
+  ctaTitle            String?
+  ctaText             String?
+  seoTitle            String?
+  seoDescription      String?
+  sortOrder           Int             @default(0)
+  createdAt           DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime        @updatedAt @db.Timestamptz(3)
+  createdById         String?         @db.Uuid
+  deletedAt           DateTime?       @db.Timestamptz(3)
+
+  checklistTemplate ChecklistTemplate?  @relation("ServiceDefaultChecklist", fields: [checklistTemplateId], references: [id], onDelete: SetNull)
+  checklists        ChecklistTemplate[] @relation("ServiceChecklists")
+  addOns            AddOn[]             @relation("ServiceAddOns")
+  pricingRules      PricingRule[]
+  jobs              Job[]
+  plans             RecurringPlan[]
+  leads             Lead[]
+  quoteLines        QuoteLine[]
+  pages             CmsPage[]
+  faqs              Faq[]
+  reviews           Review[]
+}
+
+model AddOn {
+  id           String    @id @default(uuid()) @db.Uuid
+  slug         String    @unique
+  name         String
+  description  String?
+  priceCents   Int
+  extraMinutes Int       @default(0)
+  taxable      Boolean   @default(true)
+  active       Boolean   @default(true)
+  sortOrder    Int       @default(0)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime  @updatedAt @db.Timestamptz(3)
+  createdById  String?   @db.Uuid
+  deletedAt    DateTime? @db.Timestamptz(3)
+
+  services   Service[]   @relation("ServiceAddOns")
+  jobAddOns  JobAddOn[]
+  quoteLines QuoteLine[]
+}
+
+/// Stable identity of a pricing rule; the numbers live in versions so history is preserved.
+model PricingRule {
+  id          String          @id @default(uuid()) @db.Uuid
+  key         String          @unique // "regular.base.under_1000"
+  name        String
+  type        PricingRuleType
+  serviceId   String?         @db.Uuid // null = applies to all services
+  priority    Int             @default(100)
+  active      Boolean         @default(true)
+  createdAt   DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime        @updatedAt @db.Timestamptz(3)
+  createdById String?         @db.Uuid
+  deletedAt   DateTime?       @db.Timestamptz(3)
+
+  service  Service?             @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  versions PricingRuleVersion[]
+
+  @@index([type, active])
+  @@index([serviceId])
+}
+
+/// Immutable once in use. A price change = new version with validFrom; old jobs keep their snapshot.
+model PricingRuleVersion {
+  id          String     @id @default(uuid()) @db.Uuid
+  ruleId      String     @db.Uuid
+  version     Int
+  /// Match conditions, e.g. { "sizeBand": "UNDER_1000" } or { "frequency": "BIWEEKLY" } or { "dirtiness": 3 }
+  conditions  Json       @default("{}")
+  amountType  AmountType
+  /// Cents, basis points or minutes depending on amountType. Discounts are positive values.
+  amount      Int
+  validFrom   DateTime   @db.Timestamptz(3)
+  validTo     DateTime?  @db.Timestamptz(3)
+  note        String?
+  createdAt   DateTime   @default(now()) @db.Timestamptz(3)
+  createdById String?    @db.Uuid
+
+  rule PricingRule @relation(fields: [ruleId], references: [id], onDelete: Cascade)
+
+  @@unique([ruleId, version])
+  @@index([ruleId, validFrom])
+}
+
+model Promo {
+  id               String    @id @default(uuid()) @db.Uuid
+  code             String    @unique
+  description      String?
+  type             PromoType
+  /// Cents for FIXED, basis points for PERCENT.
+  amount           Int
+  maxRedemptions   Int?
+  perClientLimit   Int       @default(1)
+  redemptionCount  Int       @default(0)
+  firstCleanOnly   Boolean   @default(false)
+  minSubtotalCents Int?
+  /// Empty = every service.
+  serviceIds       String[]  @default([]) @db.Uuid
+  startsAt         DateTime? @db.Timestamptz(3)
+  expiresAt        DateTime? @db.Timestamptz(3)
+  active           Boolean   @default(true)
+  createdAt        DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime  @updatedAt @db.Timestamptz(3)
+  createdById      String?   @db.Uuid
+  deletedAt        DateTime? @db.Timestamptz(3)
+
+  jobs     Job[]
+  invoices Invoice[]
+}
+
+model GiftCard {
+  id                    String         @id @default(uuid()) @db.Uuid
+  code                  String         @unique
+  initialCents          Int
+  balanceCents          Int
+  status                GiftCardStatus @default(ACTIVE)
+  purchaserClientId     String?        @db.Uuid
+  recipientName         String?
+  recipientEmail        String?
+  message               String?
+  purchaserName         String?
+  purchaserEmail        String?
+  stripePaymentIntentId String?        @unique
+  paidAt                DateTime?      @db.Timestamptz(3)
+  deliveredAt           DateTime?      @db.Timestamptz(3)
+  expiresAt             DateTime?      @db.Timestamptz(3)
+  createdAt             DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime       @updatedAt @db.Timestamptz(3)
+  createdById           String?        @db.Uuid
+
+  purchaser Client?   @relation(fields: [purchaserClientId], references: [id], onDelete: SetNull)
+  payments  Payment[]
+  jobs      Job[]
+}
+
+model Referral {
+  id                   String         @id @default(uuid()) @db.Uuid
+  code                 String         @unique
+  referrerClientId     String         @db.Uuid
+  referredClientId     String?        @db.Uuid
+  referredEmail        String?
+  status               ReferralStatus @default(PENDING)
+  rewardCents          Int            @default(0)
+  refereeRewardCents   Int            @default(0)
+  /// Fraud checks that hit: "same_address", "same_card", "same_contact", "self".
+  fraudFlags           String[]       @default([])
+  qualifyingInvoiceId  String?        @db.Uuid
+  referrerCreditNoteId String?        @db.Uuid
+  refereeCreditNoteId  String?        @db.Uuid
+  reviewedById         String?        @db.Uuid
+  note                 String?
+  qualifiedAt          DateTime?      @db.Timestamptz(3)
+  rewardedAt           DateTime?      @db.Timestamptz(3)
+  createdAt            DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime       @updatedAt @db.Timestamptz(3)
+
+  referrer Client  @relation("Referrer", fields: [referrerClientId], references: [id], onDelete: Cascade)
+  referred Client? @relation("Referred", fields: [referredClientId], references: [id], onDelete: SetNull)
+
+  @@index([referrerClientId])
+  @@index([referredClientId, status])
+}

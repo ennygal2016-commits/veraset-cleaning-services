@@ -1,0 +1,301 @@
+// ─── CRM: leads, activity, tasks, quotes (PRD §7.2) ─────────────────────────
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  WALKTHROUGH_BOOKED
+  QUOTE_SENT
+  WON
+  LOST
+  /// Outside every active service zone; contacted when we expand
+  WAITLIST
+}
+
+enum LeadSource {
+  WEBSITE_FORM
+  BOOKING_ABANDONED
+  WAITLIST
+  PHONE
+  CHAT
+  REFERRAL
+  GOOGLE_LSA
+  FACEBOOK
+  /// Careers form (hiring pipeline)
+  CAREERS_FORM
+  OTHER
+}
+
+/// Sales leads and job applicants share the lead tooling but live on separate boards.
+enum LeadPipeline {
+  SALES
+  HIRING
+}
+
+enum WalkthroughStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+}
+
+enum LeadActivityType {
+  NOTE
+  CALL
+  EMAIL
+  SMS
+  MEETING
+  STATUS_CHANGE
+}
+
+enum TaskStatus {
+  OPEN
+  DONE
+  CANCELLED
+}
+
+enum QuoteStatus {
+  DRAFT
+  SENT
+  VIEWED
+  ACCEPTED
+  DECLINED
+  EXPIRED
+  /// Replaced by a newer version (same number, higher version)
+  SUPERSEDED
+}
+
+model Lead {
+  id                  String        @id @default(uuid()) @db.Uuid
+  number              Int           @unique @default(autoincrement())
+  status              LeadStatus    @default(NEW)
+  pipeline            LeadPipeline  @default(SALES)
+  source              LeadSource
+  // Attribution — every CTA records where the lead came from (PRD §4)
+  utmSource           String?
+  utmMedium           String?
+  utmCampaign         String?
+  utmTerm             String?
+  utmContent          String?
+  landingPage         String?
+  referrerUrl         String?
+  // Contact + request
+  firstName           String
+  lastName            String?
+  email               String?
+  phone               String?
+  companyName         String?
+  propertyType        PropertyType?
+  serviceId           String?       @db.Uuid
+  frequency           Frequency?
+  postalCode          String?
+  /// Service address, when known (becomes the Property on conversion)
+  addressLine1        String?
+  city                String?
+  sqft                Int?
+  bedrooms            Int?
+  bathrooms           Int?
+  washrooms           Int?
+  hoursOfAccess       String?
+  preferredDate       DateTime?     @db.Date
+  message             String?
+  consentToContact    Boolean       @default(false)
+  /// Optional photos from the quote form (storage keys)
+  photoKeys           String[]      @default([])
+  ipAddress           String?
+  // Pipeline
+  ownerId             String?       @db.Uuid
+  slaDueAt            DateTime?     @db.Timestamptz(3)
+  /// First call/email/SMS or move out of New — stops the response-SLA clock
+  firstRespondedAt    DateTime?     @db.Timestamptz(3)
+  lostReason          String?
+  estimatedValueCents Int?
+  clientId            String?       @db.Uuid
+  convertedAt         DateTime?     @db.Timestamptz(3)
+  /// Abandoned online booking this lead was captured from (one lead per booking attempt)
+  bookingKey          String?       @unique
+  /// Hiring pipeline: the applicant's Staff record
+  staffId             String?       @db.Uuid
+  createdAt           DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime      @updatedAt @db.Timestamptz(3)
+  createdById         String?       @db.Uuid
+  deletedAt           DateTime?     @db.Timestamptz(3)
+
+  owner        User?          @relation("LeadOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  walkthroughs Walkthrough[]
+  service      Service?       @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  client       Client?        @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  activities   LeadActivity[]
+  tasks        Task[]
+  quotes       Quote[]
+
+  @@index([pipeline, status])
+  @@index([ownerId, status])
+  @@index([email])
+  @@index([createdAt])
+  @@index([lastName(ops: raw("gin_trgm_ops"))], type: Gin, map: "Lead_lastName_trgm_idx")
+  @@index([companyName(ops: raw("gin_trgm_ops"))], type: Gin, map: "Lead_companyName_trgm_idx")
+}
+
+model LeadActivity {
+  id         String           @id @default(uuid()) @db.Uuid
+  leadId     String           @db.Uuid
+  type       LeadActivityType
+  body       String?
+  metadata   Json?
+  actorId    String?          @db.Uuid
+  occurredAt DateTime         @default(now()) @db.Timestamptz(3)
+  createdAt  DateTime         @default(now()) @db.Timestamptz(3)
+
+  lead  Lead  @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([leadId, occurredAt])
+}
+
+/// Follow-ups with due dates (leads, clients or jobs).
+model Task {
+  id             String     @id @default(uuid()) @db.Uuid
+  title          String
+  notes          String?
+  status         TaskStatus @default(OPEN)
+  dueAt          DateTime?  @db.Timestamptz(3)
+  /// When to remind the assignee (in-app + email); reminderSentAt makes the reminder once-only
+  remindAt       DateTime?  @db.Timestamptz(3)
+  reminderSentAt DateTime?  @db.Timestamptz(3)
+  completedAt    DateTime?  @db.Timestamptz(3)
+  assigneeId     String?    @db.Uuid
+  leadId         String?    @db.Uuid
+  clientId       String?    @db.Uuid
+  jobId          String?    @db.Uuid
+  createdAt      DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime   @updatedAt @db.Timestamptz(3)
+  createdById    String?    @db.Uuid
+  deletedAt      DateTime?  @db.Timestamptz(3)
+
+  assignee User?   @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  lead     Lead?   @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  client   Client? @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  job      Job?    @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([assigneeId, status, dueAt])
+}
+
+model Quote {
+  id                 String      @id @default(uuid()) @db.Uuid
+  number             String // Q-2026-0001 (shared by every version)
+  version            Int         @default(1)
+  parentQuoteId      String?     @db.Uuid
+  status             QuoteStatus @default(DRAFT)
+  leadId             String?     @db.Uuid
+  clientId           String?     @db.Uuid
+  propertyId         String?     @db.Uuid
+  title              String
+  notes              String?
+  terms              String?
+  frequency          Frequency   @default(ONE_TIME)
+  /// Proposed first visit (Toronto calendar day) and arrival time (minutes after midnight)
+  startDate          DateTime?   @db.Date
+  windowStartMinute  Int?
+  /// Office-only notes (never shown to the client or on the PDF)
+  internalNotes      String?
+  templateId         String?     @db.Uuid
+  subtotalCents      Int         @default(0)
+  /// Percentage discount (basis points); when set, discountCents is derived from it
+  discountBps        Int?
+  discountCents      Int         @default(0)
+  taxCents           Int         @default(0)
+  totalCents         Int         @default(0)
+  expiresAt          DateTime?   @db.Timestamptz(3)
+  sentAt             DateTime?   @db.Timestamptz(3)
+  viewedAt           DateTime?   @db.Timestamptz(3)
+  acceptedAt         DateTime?   @db.Timestamptz(3)
+  declinedAt         DateTime?   @db.Timestamptz(3)
+  // Click-to-sign e-signature
+  signedAt           DateTime?   @db.Timestamptz(3)
+  signatureName      String?
+  signatureIp        String?
+  signatureUserAgent String?
+  /// User who e-signed in the portal
+  signedById         String?     @db.Uuid
+  signatureImageKey  String?
+  pdfKey             String?
+  createdAt          DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime    @updatedAt @db.Timestamptz(3)
+  createdById        String?     @db.Uuid
+  deletedAt          DateTime?   @db.Timestamptz(3)
+
+  parent   Quote?          @relation("QuoteVersions", fields: [parentQuoteId], references: [id], onDelete: SetNull)
+  versions Quote[]         @relation("QuoteVersions")
+  lead     Lead?           @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  client   Client?         @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  property Property?       @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+  lines    QuoteLine[]
+  plans    RecurringPlan[]
+  jobs     Job[]
+
+  @@unique([number, version])
+  @@index([status, expiresAt])
+  @@index([clientId])
+  @@index([leadId])
+}
+
+/// Reusable starting points for the quote builder.
+model QuoteTemplate {
+  id          String    @id @default(uuid()) @db.Uuid
+  name        String
+  title       String
+  frequency   Frequency @default(ONE_TIME)
+  notes       String?
+  terms       String?
+  /// [{ description, quantity, unitPriceCents, isOptional, serviceSlug?, room? }]
+  lines       Json
+  active      Boolean   @default(true)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+  createdById String?   @db.Uuid
+  deletedAt   DateTime? @db.Timestamptz(3)
+}
+
+/// Site visit before quoting (PRD §5): on the calendar, assigned to a team member.
+model Walkthrough {
+  id          String            @id @default(uuid()) @db.Uuid
+  leadId      String            @db.Uuid
+  assigneeId  String            @db.Uuid
+  status      WalkthroughStatus @default(SCHEDULED)
+  startsAt    DateTime          @db.Timestamptz(3)
+  endsAt      DateTime          @db.Timestamptz(3)
+  address     String
+  notes       String?
+  createdAt   DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime          @updatedAt @db.Timestamptz(3)
+  createdById String?           @db.Uuid
+  deletedAt   DateTime?         @db.Timestamptz(3)
+
+  lead     Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  assignee User @relation("WalkthroughAssignee", fields: [assigneeId], references: [id], onDelete: Restrict)
+
+  @@index([assigneeId, startsAt])
+  @@index([startsAt])
+}
+
+model QuoteLine {
+  id             String   @id @default(uuid()) @db.Uuid
+  quoteId        String   @db.Uuid
+  serviceId      String?  @db.Uuid
+  addOnId        String?  @db.Uuid
+  room           String?
+  description    String
+  quantity       Int      @default(1)
+  unitPriceCents Int
+  totalCents     Int
+  isOptional     Boolean  @default(false)
+  isSelected     Boolean  @default(true)
+  sortOrder      Int      @default(0)
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @db.Timestamptz(3)
+
+  quote   Quote    @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  service Service? @relation(fields: [serviceId], references: [id], onDelete: SetNull)
+  addOn   AddOn?   @relation(fields: [addOnId], references: [id], onDelete: SetNull)
+
+  @@index([quoteId, sortOrder])
+}

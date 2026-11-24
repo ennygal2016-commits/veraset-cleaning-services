@@ -1,0 +1,381 @@
+// ─── Staff, HR, availability, time tracking, payroll inputs (PRD §7.6–7.7) ──
+
+enum EmploymentType {
+  EMPLOYEE
+  CONTRACTOR
+}
+
+enum StaffStatus {
+  APPLICANT
+  ONBOARDING
+  ACTIVE
+  ON_LEAVE
+  OFFBOARDED
+}
+
+enum HiringStage {
+  APPLIED
+  PHONE_SCREEN
+  INTERVIEW
+  BACKGROUND_CHECK
+  TRIAL_SHIFT
+  HIRED
+  REJECTED
+}
+
+enum StaffDocumentType {
+  RESUME
+  POLICE_CHECK
+  WHMIS
+  CONTRACT
+  INSURANCE
+  DRIVERS_LICENCE
+  OTHER
+}
+
+enum TimeOffStatus {
+  PENDING
+  APPROVED
+  DECLINED
+  CANCELLED
+}
+
+enum TimeEntryMethod {
+  APP_GEOFENCE
+  APP_MANUAL
+  ADMIN_CORRECTION
+}
+
+enum TimeEntryStatus {
+  OPEN
+  SUBMITTED
+  APPROVED
+  REJECTED
+}
+
+enum PayRuleType {
+  HOURLY
+  PER_JOB
+  PERCENT_OF_JOB
+}
+
+enum PayPeriodStatus {
+  OPEN
+  /// Timesheets approved; ready to export
+  APPROVED
+  LOCKED
+  EXPORTED
+  PAID
+}
+
+enum PayrollExportStatus {
+  PENDING
+  GENERATED
+  SENT
+  FAILED
+}
+
+model Staff {
+  id                    String         @id @default(uuid()) @db.Uuid
+  userId                String         @unique @db.Uuid
+  employeeNumber        String?        @unique
+  firstName             String
+  lastName              String
+  preferredName         String?
+  phone                 String?
+  photoKey              String?
+  employmentType        EmploymentType @default(EMPLOYEE)
+  status                StaffStatus    @default(ACTIVE)
+  hiringStage           HiringStage?
+  hireDate              DateTime?      @db.Date
+  terminationDate       DateTime?      @db.Date
+  skills                String[]       @default([]) // "deep-clean", "post-construction", "carpet"
+  languages             String[]       @default([])
+  maxHoursPerWeek       Int            @default(44)
+  hasVehicle            Boolean        @default(false)
+  uniformSize           String?
+  /// { shirt, pants, shoes, gloves }
+  uniformSizes          Json?
+  emergencyContactName  String?
+  emergencyContactPhone String?
+  // Sensitive — encrypted, separate reveal permission + audit entry
+  sinEnc                String?
+  bankAccountEnc        String? // "transit-institution-account"
+  backgroundCheckDate   DateTime?      @db.Date
+  defaultPayRuleId      String?        @db.Uuid
+  /// Careers-form answers for applicants (availability, experience, eligibility)
+  application           Json?
+  createdAt             DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime       @updatedAt @db.Timestamptz(3)
+  createdById           String?        @db.Uuid
+  deletedAt             DateTime?      @db.Timestamptz(3)
+
+  user           User                 @relation(fields: [userId], references: [id], onDelete: Restrict)
+  defaultPayRule PayRule?             @relation("StaffDefaultPayRule", fields: [defaultPayRuleId], references: [id], onDelete: SetNull)
+  payRules       PayRule[]            @relation("StaffPayRules")
+  zones          ServiceZone[]        @relation("StaffZones")
+  teams          TeamMember[]
+  assignments    Assignment[]
+  documents      StaffDocument[]
+  availability   Availability[]
+  timeOff        TimeOffRequest[]
+  timeEntries    TimeEntry[]
+  inspections    Inspection[]
+  incidents      Incident[]
+  preferences    CleanerPreference[]
+  tickets        Ticket[]             @relation("TicketStaff")
+  stockLocations StockLocation[]
+  stockMovements StockMovement[]
+  equipmentHeld  Equipment[]
+  keysHeld       KeyRecord[]
+  keyMovements   KeyMovement[]
+  shiftClaims    OpenShiftClaim[]
+  checklist      StaffChecklistItem[]
+  messages       StaffMessage[]
+  supplyRequests SupplyRequest[]
+  notes          StaffNote[]
+  payAdjustments PayAdjustment[]
+
+  @@index([status])
+  @@index([lastName(ops: raw("gin_trgm_ops"))], type: Gin, map: "Staff_lastName_trgm_idx")
+}
+
+/// Documents with expiry tracking; reminders 30 days before expiresOn.
+model StaffDocument {
+  id           String            @id @default(uuid()) @db.Uuid
+  staffId      String            @db.Uuid
+  type         StaffDocumentType
+  name         String
+  storageKey   String?
+  issuedOn     DateTime?         @db.Date
+  expiresOn    DateTime?         @db.Date
+  verifiedById String?           @db.Uuid
+  verifiedAt   DateTime?         @db.Timestamptz(3)
+  /// Expiry reminders sent (once each) at 30 and 7 days
+  reminded30At DateTime?         @db.Timestamptz(3)
+  reminded7At  DateTime?         @db.Timestamptz(3)
+  createdAt    DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime          @updatedAt @db.Timestamptz(3)
+  createdById  String?           @db.Uuid
+  deletedAt    DateTime?         @db.Timestamptz(3)
+
+  staff Staff @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@index([expiresOn])
+  @@index([staffId, type])
+}
+
+/// Weekly recurring availability in Toronto local time.
+model Availability {
+  id            String    @id @default(uuid()) @db.Uuid
+  staffId       String    @db.Uuid
+  dayOfWeek     Int // 0 = Sunday … 6 = Saturday
+  startMinute   Int // minutes after midnight
+  endMinute     Int
+  effectiveFrom DateTime? @db.Date
+  effectiveTo   DateTime? @db.Date
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @db.Timestamptz(3)
+
+  staff Staff @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@index([staffId, dayOfWeek])
+}
+
+model TimeOffRequest {
+  id           String        @id @default(uuid()) @db.Uuid
+  staffId      String        @db.Uuid
+  startsAt     DateTime      @db.Timestamptz(3)
+  endsAt       DateTime      @db.Timestamptz(3)
+  reason       String?
+  status       TimeOffStatus @default(PENDING)
+  reviewedById String?       @db.Uuid
+  reviewedAt   DateTime?     @db.Timestamptz(3)
+  createdAt    DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime      @updatedAt @db.Timestamptz(3)
+
+  staff Staff @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@index([staffId, startsAt])
+  @@index([status])
+}
+
+/// Clock in/out per job. Geofence check: within 150 m of the property.
+model TimeEntry {
+  id                String          @id @default(uuid()) @db.Uuid
+  staffId           String          @db.Uuid
+  jobId             String?         @db.Uuid
+  payPeriodId       String?         @db.Uuid
+  clockInAt         DateTime        @db.Timestamptz(3)
+  clockOutAt        DateTime?       @db.Timestamptz(3)
+  clockInLat        Float?
+  clockInLng        Float?
+  clockOutLat       Float?
+  clockOutLng       Float?
+  clockInDistanceM  Int?
+  clockOutDistanceM Int?
+  breakMinutes      Int             @default(0)
+  travelMinutes     Int             @default(0)
+  mileageKm         Int             @default(0)
+  tipsCents         Int             @default(0)
+  method            TimeEntryMethod @default(APP_GEOFENCE)
+  status            TimeEntryStatus @default(OPEN)
+  correctionReason  String?
+  /// Checked in outside the geofence: the cleaner\'s reason
+  geofenceReason    String?
+  /// Manual edit awaiting approval (applied when approved by someone other than the requester)
+  editClockInAt     DateTime?       @db.Timestamptz(3)
+  editClockOutAt    DateTime?       @db.Timestamptz(3)
+  editBreakMinutes  Int?
+  editReason        String?
+  editRequestedById String?         @db.Uuid
+  editRequestedAt   DateTime?       @db.Timestamptz(3)
+  /// The entry was changed by an approved manual edit (flag on the timesheet)
+  manuallyEdited    Boolean         @default(false)
+  approvedById      String?         @db.Uuid
+  approvedAt        DateTime?       @db.Timestamptz(3)
+  createdAt         DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime        @updatedAt @db.Timestamptz(3)
+  createdById       String?         @db.Uuid
+  deletedAt         DateTime?       @db.Timestamptz(3)
+
+  staff     Staff      @relation(fields: [staffId], references: [id], onDelete: Restrict)
+  job       Job?       @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  payPeriod PayPeriod? @relation(fields: [payPeriodId], references: [id], onDelete: SetNull)
+
+  @@index([staffId, clockInAt])
+  @@index([jobId])
+  @@index([payPeriodId, status])
+}
+
+/// Pay rules. Ontario ESA: overtime after 44 h/week at 1.5×. staffId null = company default.
+model PayRule {
+  id                    String      @id @default(uuid()) @db.Uuid
+  name                  String
+  type                  PayRuleType
+  staffId               String?     @db.Uuid
+  hourlyRateCents       Int?
+  perJobCents           Int?
+  percentBps            Int?
+  overtimeAfterMinutes  Int         @default(2640) // 44 h
+  overtimeMultiplierBps Int         @default(15000) // 1.5×
+  paidTravel            Boolean     @default(true)
+  mileageRateCents      Int         @default(0) // per km
+  effectiveFrom         DateTime    @db.Date
+  effectiveTo           DateTime?   @db.Date
+  createdAt             DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime    @updatedAt @db.Timestamptz(3)
+  createdById           String?     @db.Uuid
+  deletedAt             DateTime?   @db.Timestamptz(3)
+
+  staff       Staff?       @relation("StaffPayRules", fields: [staffId], references: [id], onDelete: Cascade)
+  defaultFor  Staff[]      @relation("StaffDefaultPayRule")
+  assignments Assignment[]
+
+  @@index([staffId])
+}
+
+model PayPeriod {
+  id           String          @id @default(uuid()) @db.Uuid
+  startDate    DateTime        @db.Date
+  endDate      DateTime        @db.Date
+  status       PayPeriodStatus @default(OPEN)
+  lockedAt     DateTime?       @db.Timestamptz(3)
+  lockedById   String?         @db.Uuid
+  approvedAt   DateTime?       @db.Timestamptz(3)
+  approvedById String?         @db.Uuid
+  createdAt    DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime        @updatedAt @db.Timestamptz(3)
+
+  timeEntries TimeEntry[]
+  exports     PayrollExport[]
+  adjustments PayAdjustment[]
+
+  @@unique([startDate, endDate])
+}
+
+model PayrollExport {
+  id            String              @id @default(uuid()) @db.Uuid
+  payPeriodId   String              @db.Uuid
+  provider      String // "wagepoint", "adp", "qbo-payroll", "csv"
+  status        PayrollExportStatus @default(PENDING)
+  fileKey       String?
+  /// { staffCount, regularMinutes, overtimeMinutes, grossCents, tipsCents }
+  totals        Json?
+  error         String?
+  generatedById String?             @db.Uuid
+  sentAt        DateTime?           @db.Timestamptz(3)
+  createdAt     DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime            @updatedAt @db.Timestamptz(3)
+
+  payPeriod PayPeriod @relation(fields: [payPeriodId], references: [id], onDelete: Restrict)
+
+  @@index([payPeriodId])
+}
+
+enum StaffChecklistKind {
+  ONBOARDING
+  OFFBOARDING
+}
+
+enum StaffNoteKind {
+  NOTE
+  WARNING
+  COMMENDATION
+}
+
+enum PayAdjustmentKind {
+  BONUS
+  REIMBURSEMENT
+  DEDUCTION
+}
+
+/// Onboarding (contract signed, training, kit) and offboarding (login off, keys, equipment, final pay) steps.
+model StaffChecklistItem {
+  id        String             @id @default(uuid()) @db.Uuid
+  staffId   String             @db.Uuid
+  list      StaffChecklistKind
+  key       String
+  label     String
+  sortOrder Int                @default(0)
+  doneAt    DateTime?          @db.Timestamptz(3)
+  doneById  String?            @db.Uuid
+  note      String?
+  createdAt DateTime           @default(now()) @db.Timestamptz(3)
+
+  staff Staff @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@unique([staffId, list, key])
+}
+
+/// Performance log: warnings, commendations and notes.
+model StaffNote {
+  id        String        @id @default(uuid()) @db.Uuid
+  staffId   String        @db.Uuid
+  kind      StaffNoteKind
+  body      String
+  authorId  String?       @db.Uuid
+  createdAt DateTime      @default(now()) @db.Timestamptz(3)
+  deletedAt DateTime?     @db.Timestamptz(3)
+
+  staff Staff @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@index([staffId, createdAt])
+}
+
+/// One-off pay lines in a period: bonuses, reimbursements, deductions.
+model PayAdjustment {
+  id          String            @id @default(uuid()) @db.Uuid
+  staffId     String            @db.Uuid
+  payPeriodId String            @db.Uuid
+  kind        PayAdjustmentKind
+  amountCents Int
+  note        String
+  createdById String?           @db.Uuid
+  createdAt   DateTime          @default(now()) @db.Timestamptz(3)
+
+  staff     Staff     @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  payPeriod PayPeriod @relation(fields: [payPeriodId], references: [id], onDelete: Cascade)
+
+  @@index([payPeriodId])
+}

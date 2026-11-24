@@ -1,0 +1,22 @@
+// Brightnest data model (PRD §10). One file per module in this folder.
+//
+// Conventions (CLAUDE.md):
+// - UUID primary keys (@db.Uuid), createdAt/updatedAt (timestamptz, UTC), createdById, deletedAt (soft delete)
+// - Money is Int cents (*Cents); percentages are Int basis points (*Bps, 10000 = 100%)
+// - Encrypted columns end in *Enc and hold src/server/crypto.ts payloads ("v1.<base64>")
+// - createdById / approvedById / reviewedById are plain UUIDs (no FK) to keep User's relation
+//   list sane; the AuditLog is the source of truth for who did what.
+// - Spatial: zones match by FSA prefix; polygons are GeoJSON (Json) for now. PostGIS geometry
+//   columns are added by a raw-SQL migration when routing lands (Phase 11).
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  /// pg_trgm: trigram fallback for admin global search (src/server/services/admin-search.ts)
+  extensions = [pg_trgm]
+}

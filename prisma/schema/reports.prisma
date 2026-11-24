@@ -1,0 +1,72 @@
+// ─── Reports (Phase 19) ──────────────────────────────────────────────────────
+// Report queries read SQL views created by raw migration SQL (not Prisma models):
+//   report_invoice_lines   — invoice lines with allocated discount, service, city, client type
+//   report_job_facts       — jobs with actual worked minutes, rating, re-clean flag, city
+//   report_client_months   — MATERIALIZED: client × month activity for retention cohorts
+//                            (refreshed nightly by the worker "reports.refresh" and on demand)
+
+/// Marketing spend per lead source per month (for cost per lead).
+model AdSpend {
+  id          String     @id @default(uuid()) @db.Uuid
+  /// First day of the month (Toronto)
+  month       DateTime   @db.Date
+  source      LeadSource
+  amountCents Int
+  note        String?
+  createdAt   DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime   @updatedAt @db.Timestamptz(3)
+  createdById String?    @db.Uuid
+
+  @@unique([month, source])
+}
+
+enum ReportFrequency {
+  WEEKLY // previous Monday–Sunday, sent on `weekday`
+  MONTHLY // previous calendar month, sent on `monthDay`
+}
+
+/// Emails a report as PDF on a schedule to chosen users (each must still hold the report's permission).
+model ReportSchedule {
+  id           String          @id @default(uuid()) @db.Uuid
+  name         String
+  reportKey    String
+  /// Filters (group, basis, …); the date range comes from the frequency
+  params       Json            @default("{}")
+  frequency    ReportFrequency
+  /// 1 = Monday … 7 = Sunday (WEEKLY)
+  weekday      Int?
+  /// 1–28 (MONTHLY)
+  monthDay     Int?
+  /// Toronto hour of day to send
+  hour         Int             @default(7)
+  recipientIds String[]        @db.Uuid
+  active       Boolean         @default(true)
+  nextRunAt    DateTime        @db.Timestamptz(3)
+  lastRunAt    DateTime?       @db.Timestamptz(3)
+  lastError    String?
+  createdAt    DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime        @updatedAt @db.Timestamptz(3)
+  createdById  String?         @db.Uuid
+  deletedAt    DateTime?       @db.Timestamptz(3)
+
+  runs ReportRun[]
+
+  @@index([active, nextRunAt])
+}
+
+model ReportRun {
+  id         String   @id @default(uuid()) @db.Uuid
+  scheduleId String   @db.Uuid
+  /// The schedule slot this run covers (unique: a slot is never sent twice)
+  slotAt     DateTime @db.Timestamptz(3)
+  fromYmd    String
+  toYmd      String
+  status     String // SENT | FAILED | SKIPPED
+  sentTo     String[] @default([])
+  error      String?
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  schedule ReportSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+
+  @@unique([scheduleId, slotAt])
+}

@@ -1,0 +1,293 @@
+// ─── Clients, contacts, properties, geography (PRD §7.3) ────────────────────
+
+enum ClientType {
+  RESIDENTIAL
+  COMMERCIAL
+  PROPERTY_MANAGER
+  AIRBNB_HOST
+}
+
+enum ClientStatus {
+  LEAD
+  ACTIVE
+  PAUSED
+  CHURNED
+  BLACKLISTED
+}
+
+enum EntryMethod {
+  HOME
+  KEY
+  LOCKBOX
+  CONCIERGE
+  DOOR_CODE
+  OTHER
+}
+
+enum CleanerPreferenceKind {
+  PREFERRED
+  BLOCKED
+}
+
+model Client {
+  id                  String       @id @default(uuid()) @db.Uuid
+  number              Int          @unique @default(autoincrement())
+  type                ClientType   @default(RESIDENTIAL)
+  status              ClientStatus @default(ACTIVE)
+  displayName         String
+  companyName         String?
+  email               String?
+  phone               String?
+  billingLine1        String?
+  billingLine2        String?
+  billingCity         String?
+  billingProvince     String       @default("ON")
+  billingPostalCode   String?
+  tags                String[]     @default([])
+  /// The client's own referral link code (/book?ref=CODE).
+  referralCode        String?      @unique
+  notes               String?
+  creditBalanceCents  Int          @default(0)
+  stripeCustomerId    String?      @unique
+  autoPay             Boolean      @default(false)
+  /// Commercial clients get one consolidated invoice per month.
+  consolidatedBilling Boolean      @default(false)
+  paymentTermsDays    Int          @default(0)
+  /// Merged into another client (this record is soft-deleted; relations moved to the survivor)
+  mergedIntoId        String?      @db.Uuid
+  /// PIPEDA deletion: personal data scrubbed; invoices keep a bill-to snapshot for tax records
+  anonymisedAt        DateTime?    @db.Timestamptz(3)
+  createdAt           DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime     @updatedAt @db.Timestamptz(3)
+  createdById         String?      @db.Uuid
+  deletedAt           DateTime?    @db.Timestamptz(3)
+
+  contacts        Contact[]
+  properties      Property[]
+  clientNotes     ClientNote[]
+  files           ClientFile[]
+  plans           RecurringPlan[]
+  jobs            Job[]
+  invoices        Invoice[]
+  payments        Payment[]
+  creditNotes     CreditNote[]
+  tickets         Ticket[]
+  leads           Lead[]
+  quotes          Quote[]
+  tasks           Task[]
+  keys            KeyRecord[]
+  reviews         Review[]
+  consents        ConsentRecord[]
+  privacyRequests PrivacyRequest[]
+  preferences     CleanerPreference[]
+  referralsMade   Referral[]          @relation("Referrer")
+  reviewRequests  ReviewRequest[]
+  referredVia     Referral[]          @relation("Referred")
+  giftCards       GiftCard[]
+
+  @@index([email])
+  @@index([phone])
+  @@index([status, type])
+  @@index([displayName(ops: raw("gin_trgm_ops"))], type: Gin, map: "Client_displayName_trgm_idx")
+  @@index([email(ops: raw("gin_trgm_ops"))], type: Gin, map: "Client_email_trgm_idx")
+}
+
+/// A person at a client. Commercial contacts see only their assigned properties.
+model Contact {
+  id                String    @id @default(uuid()) @db.Uuid
+  clientId          String    @db.Uuid
+  userId            String?   @unique @db.Uuid
+  firstName         String
+  lastName          String?
+  email             String?
+  phone             String?
+  title             String?
+  isPrimary         Boolean   @default(false)
+  isBilling         Boolean   @default(false)
+  notifyEmail       Boolean   @default(true)
+  notifySms         Boolean   @default(true)
+  /// Per-event channel choices: { reminders: { email, sms }, onTheWay: { sms }, receipts: { email } }
+  notificationPrefs Json?
+  /// Express CASL consent to marketing email (mirror of the latest ConsentRecord MARKETING_EMAIL).
+  marketingEmail    Boolean   @default(false)
+  marketingEmailAt  DateTime? @db.Timestamptz(3)
+  createdAt         DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime  @updatedAt @db.Timestamptz(3)
+  createdById       String?   @db.Uuid
+  deletedAt         DateTime? @db.Timestamptz(3)
+
+  client     Client          @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  user       User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  properties Property[]      @relation("ContactProperties")
+  consents   ConsentRecord[]
+  /// Locations this contact is the billing contact for
+  billingFor Property[]      @relation("PropertyBillingContact")
+
+  @@index([clientId])
+  @@index([email])
+  @@index([phone])
+}
+
+model Property {
+  id                  String       @id @default(uuid()) @db.Uuid
+  clientId            String       @db.Uuid
+  label               String? // "Home", "Head office"
+  line1               String
+  line2               String?
+  city                String
+  province            String       @default("ON")
+  postalCode          String // "M4M 1A1" (normalised, upper case, one space)
+  fsa                 String // first 3 chars, e.g. "M4M"
+  latitude            Float?
+  longitude           Float?
+  zoneId              String?      @db.Uuid
+  cityId              String?      @db.Uuid
+  type                PropertyType @default(HOUSE)
+  sqft                Int?
+  sizeBand            SizeBand?
+  bedrooms            Int          @default(0)
+  bathrooms           Int          @default(0)
+  hasPets             Boolean      @default(false)
+  petNotes            String?
+  parkingNotes        String?
+  hazards             String?
+  entryMethod         EntryMethod  @default(HOME)
+  /// Encrypted; revealed to the assigned team on the job day only.
+  accessCodeEnc       String?
+  alarmCodeEnc        String?
+  accessNotesEnc      String?
+  roomPreferences     Json? // { "kitchen": "unscented products", ... }
+  checklistTemplateId String?      @db.Uuid
+  /// Commercial locations: who receives this location's invoices
+  billingContactId    String?      @db.Uuid
+  createdAt           DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime     @updatedAt @db.Timestamptz(3)
+  createdById         String?      @db.Uuid
+  deletedAt           DateTime?    @db.Timestamptz(3)
+
+  client            Client              @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  zone              ServiceZone?        @relation(fields: [zoneId], references: [id], onDelete: SetNull)
+  cityRef           City?               @relation(fields: [cityId], references: [id], onDelete: SetNull)
+  checklistTemplate ChecklistTemplate?  @relation(fields: [checklistTemplateId], references: [id], onDelete: SetNull)
+  contacts          Contact[]           @relation("ContactProperties")
+  billingContact    Contact?            @relation("PropertyBillingContact", fields: [billingContactId], references: [id], onDelete: SetNull)
+  plans             RecurringPlan[]
+  jobs              Job[]
+  quotes            Quote[]
+  keys              KeyRecord[]
+  tickets           Ticket[]
+  incidents         Incident[]
+  preferences       CleanerPreference[]
+
+  @@index([clientId])
+  @@index([postalCode])
+  @@index([fsa])
+  @@index([zoneId])
+}
+
+/// Preferred or do-not-send cleaners, per client (optionally per property).
+model CleanerPreference {
+  id          String                @id @default(uuid()) @db.Uuid
+  clientId    String                @db.Uuid
+  propertyId  String?               @db.Uuid
+  staffId     String                @db.Uuid
+  kind        CleanerPreferenceKind
+  reason      String?
+  createdAt   DateTime              @default(now()) @db.Timestamptz(3)
+  createdById String?               @db.Uuid
+
+  client   Client    @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  property Property? @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  staff    Staff     @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@unique([clientId, propertyId, staffId])
+  @@index([staffId])
+}
+
+/// City landing pages and grouping for zones (/service-areas/{slug}).
+model City {
+  id             String        @id @default(uuid()) @db.Uuid
+  slug           String        @unique
+  name           String
+  province       String        @default("ON")
+  active         Boolean       @default(true)
+  headline       String?
+  intro          String?
+  body           Json? // CMS content blocks — unique copy per city
+  neighbourhoods String[]      @default([])
+  latitude       Float?
+  longitude      Float?
+  seoTitle       String?
+  seoDescription String?
+  /// Public page state: DRAFT pages 404; SCHEDULED go live at publishedAt.
+  pageStatus     PublishStatus @default(PUBLISHED)
+  publishedAt    DateTime?     @db.Timestamptz(3)
+  sortOrder      Int           @default(0)
+  createdAt      DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime      @updatedAt @db.Timestamptz(3)
+  createdById    String?       @db.Uuid
+  deletedAt      DateTime?     @db.Timestamptz(3)
+
+  zones      ServiceZone[]
+  properties Property[]
+  pages      CmsPage[]
+  reviews    Review[]
+}
+
+/// Bookable area: matched by postal-code prefix (FSA) and/or a GeoJSON polygon.
+model ServiceZone {
+  id              String    @id @default(uuid()) @db.Uuid
+  cityId          String    @db.Uuid
+  name            String // "Toronto East"
+  code            String    @unique // "TOR-E"
+  fsaPrefixes     String[] // ["M4M", "M4L", "M4J"] or broader ["L5"]
+  polygon         Json? // GeoJSON Polygon/MultiPolygon (WGS84)
+  active          Boolean   @default(true)
+  /// Max concurrent cleaners bookable per slot; drives availability.
+  capacityPerSlot Int       @default(4)
+  surchargeCents  Int       @default(0) // distance-zone surcharge
+  color           String? // map display
+  createdAt       DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @db.Timestamptz(3)
+  createdById     String?   @db.Uuid
+  deletedAt       DateTime? @db.Timestamptz(3)
+
+  city       City       @relation(fields: [cityId], references: [id], onDelete: Restrict)
+  properties Property[]
+  staff      Staff[]    @relation("StaffZones")
+
+  @@index([cityId])
+}
+
+/// Office notes on a client (Notes & files tab, activity feed).
+model ClientNote {
+  id        String    @id @default(uuid()) @db.Uuid
+  clientId  String    @db.Uuid
+  body      String
+  pinned    Boolean   @default(false)
+  authorId  String?   @db.Uuid
+  createdAt DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime  @updatedAt @db.Timestamptz(3)
+  deletedAt DateTime? @db.Timestamptz(3)
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([clientId, createdAt])
+}
+
+/// Documents attached to a client (contracts, floor plans, COIs). Private storage, signed URLs.
+model ClientFile {
+  id           String    @id @default(uuid()) @db.Uuid
+  clientId     String    @db.Uuid
+  name         String
+  storageKey   String
+  contentType  String
+  sizeBytes    Int
+  uploadedById String?   @db.Uuid
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  deletedAt    DateTime? @db.Timestamptz(3)
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([clientId])
+}

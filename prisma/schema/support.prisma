@@ -1,0 +1,111 @@
+// ─── Support tickets (PRD §7.11) ────────────────────────────────────────────
+
+enum TicketType {
+  COMPLAINT
+  RECLEAN
+  DAMAGE
+  BILLING
+  LOST_AND_FOUND
+  SCHEDULE_CHANGE
+  GENERAL
+}
+
+enum TicketPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+/// "SLA breached" is derived from slaDueAt, not stored.
+enum TicketStatus {
+  OPEN
+  PENDING
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+enum TicketChannel {
+  PORTAL
+  CHAT
+  EMAIL
+  PHONE
+  SMS
+  RATING // auto-opened from a rating of 3 or below
+  STAFF_APP // reported by a cleaner from the staff app
+}
+
+enum MessageAuthorType {
+  CLIENT
+  STAFF
+  OFFICE
+  SYSTEM
+}
+
+model Ticket {
+  id              String         @id @default(uuid()) @db.Uuid
+  number          Int            @unique @default(autoincrement())
+  type            TicketType
+  priority        TicketPriority @default(NORMAL)
+  status          TicketStatus   @default(OPEN)
+  channel         TicketChannel  @default(PORTAL)
+  subject         String
+  clientId        String?        @db.Uuid
+  propertyId      String?        @db.Uuid
+  jobId           String?        @db.Uuid
+  staffId         String?        @db.Uuid // cleaner involved
+  assigneeId      String?        @db.Uuid // office user handling it
+  recleanJobId    String?        @db.Uuid
+  /// Sender details when the client isn't known yet (inbound SMS/email/chat/phone)
+  contactName     String?
+  contactEmail    String?
+  contactPhone    String? // E.164
+  /// Website chat: sha256 of the visitor's token (the token itself stays in their browser)
+  chatTokenHash   String?        @unique
+  lastMessageAt   DateTime?      @db.Timestamptz(3)
+  slaDueAt        DateTime?      @db.Timestamptz(3)
+  firstResponseAt DateTime?      @db.Timestamptz(3)
+  resolvedAt      DateTime?      @db.Timestamptz(3)
+  closedAt        DateTime?      @db.Timestamptz(3)
+  createdAt       DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime       @updatedAt @db.Timestamptz(3)
+  createdById     String?        @db.Uuid
+  deletedAt       DateTime?      @db.Timestamptz(3)
+
+  client     Client?         @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  property   Property?       @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+  job        Job?            @relation("TicketJob", fields: [jobId], references: [id], onDelete: SetNull)
+  recleanJob Job?            @relation("TicketRecleanJob", fields: [recleanJobId], references: [id], onDelete: SetNull)
+  staff      Staff?          @relation("TicketStaff", fields: [staffId], references: [id], onDelete: SetNull)
+  assignee   User?           @relation("TicketAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  messages   TicketMessage[]
+  incidents  Incident[]
+
+  @@index([status, priority, slaDueAt])
+  @@index([clientId])
+  @@index([assigneeId, status])
+  @@index([lastMessageAt])
+  @@index([status, lastMessageAt]) // support inbox ordering
+}
+
+model TicketMessage {
+  id             String            @id @default(uuid()) @db.Uuid
+  ticketId       String            @db.Uuid
+  authorType     MessageAuthorType
+  authorId       String?           @db.Uuid // User id
+  body           String
+  isInternal     Boolean           @default(false) // internal notes never shown to the client
+  attachments    Json? // [{ key, name, size }]
+  /// How it arrived or went out (SMS, EMAIL, PORTAL, CHAT, PHONE); null = in-app note
+  channel        TicketChannel?
+  /// Twilio MessageSid / email Message-ID: inbound webhooks are stored once
+  externalId     String?           @unique
+  toAddress      String?
+  deliveryStatus String?
+  createdAt      DateTime          @default(now()) @db.Timestamptz(3)
+
+  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId, createdAt])
+}

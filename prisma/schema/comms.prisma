@@ -1,0 +1,272 @@
+// ─── Templates, notifications, consent (PRD §9, CASL, PIPEDA) ───────────────
+
+enum Channel {
+  EMAIL
+  SMS
+  PUSH
+  IN_APP
+}
+
+enum NotificationStatus {
+  QUEUED
+  SENT
+  DELIVERED
+  FAILED
+  /// Email hard bounce / spam complaint (Postmark) or undeliverable SMS (Twilio)
+  BOUNCED
+  READ
+  SUPPRESSED // recipient opted out or channel disabled
+}
+
+enum ConsentType {
+  MARKETING_EMAIL
+  MARKETING_SMS
+  TRANSACTIONAL_SMS
+  PRIVACY_POLICY
+  TERMS
+  CONTACT_REQUEST // "consent to contact" on the quote form
+}
+
+enum ConsentAction {
+  GRANTED
+  WITHDRAWN
+}
+
+/// Editable message per trigger and channel, e.g. key "booking.confirmed" + EMAIL.
+model MessageTemplate {
+  id          String   @id @default(uuid()) @db.Uuid
+  key         String
+  channel     Channel
+  locale      String   @default("en-CA")
+  name        String
+  subject     String? // email only
+  body        String // Handlebars-style {{client.firstName}}
+  enabled     Boolean  @default(true)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+  createdById String?  @db.Uuid
+
+  notifications Notification[]
+
+  @@unique([key, channel, locale])
+}
+
+/// Every outbound message (and in-app/push notification), with delivery status.
+model Notification {
+  id                String             @id @default(uuid()) @db.Uuid
+  channel           Channel
+  status            NotificationStatus @default(QUEUED)
+  templateId        String?            @db.Uuid
+  userId            String?            @db.Uuid
+  toAddress         String? // email or E.164 phone
+  subject           String?
+  body              String
+  /// Polymorphic link to what the message is about.
+  entityType        String? // "Job", "Invoice", "Ticket"…
+  entityId          String?            @db.Uuid
+  payload           Json?
+  /// Notification engine event key (e.g. "booking.confirmed"); null for ad-hoc messages
+  event             String?
+  /// One message per event + record + recipient + channel (reminders, retries, sweeps)
+  dedupeKey         String?            @unique
+  attempts          Int                @default(0)
+  /// Timelines: the client / staff member this message went to
+  clientId          String?            @db.Uuid
+  staffId           String?            @db.Uuid
+  deliveredAt       DateTime?          @db.Timestamptz(3)
+  providerMessageId String?
+  error             String?
+  scheduledFor      DateTime?          @db.Timestamptz(3)
+  sentAt            DateTime?          @db.Timestamptz(3)
+  readAt            DateTime?          @db.Timestamptz(3)
+  createdAt         DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime           @updatedAt @db.Timestamptz(3)
+
+  template MessageTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  user     User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, readAt])
+  @@index([status, scheduledFor])
+  @@index([entityType, entityId])
+  @@index([clientId, createdAt])
+  @@index([staffId, createdAt])
+  @@index([providerMessageId])
+  @@index([createdAt]) // data retention sweep + message log
+}
+
+/// Append-only record of consent (CASL express consent + one-click unsubscribe; PIPEDA).
+model ConsentRecord {
+  id         String        @id @default(uuid()) @db.Uuid
+  type       ConsentType
+  action     ConsentAction
+  userId     String?       @db.Uuid
+  clientId   String?       @db.Uuid
+  contactId  String?       @db.Uuid
+  email      String?
+  phone      String?
+  source     String // "booking-wizard", "quote-form", "unsubscribe-link", "admin"
+  /// Exact wording shown at the time — required to prove express consent.
+  wording    String?
+  ipAddress  String?
+  userAgent  String?
+  occurredAt DateTime      @default(now()) @db.Timestamptz(3)
+
+  user    User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  client  Client?  @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  contact Contact? @relation(fields: [contactId], references: [id], onDelete: SetNull)
+
+  @@index([email, type, occurredAt])
+  @@index([clientId, type])
+}
+
+enum PrivacyRequestType {
+  EXPORT // access / portability (PIPEDA principle 4.9)
+  DELETION // withdraw consent and delete personal information
+}
+
+enum PrivacyRequestStatus {
+  OPEN
+  IN_PROGRESS
+  COMPLETED
+  REJECTED
+}
+
+/// PIPEDA access and deletion requests raised from the portal; handled by an admin within 30 days.
+model PrivacyRequest {
+  id          String               @id @default(uuid()) @db.Uuid
+  number      Int                  @unique @default(autoincrement())
+  type        PrivacyRequestType
+  status      PrivacyRequestStatus @default(OPEN)
+  userId      String?              @db.Uuid
+  clientId    String?              @db.Uuid
+  email       String
+  details     String?
+  dueAt       DateTime             @db.Timestamptz(3)
+  completedAt DateTime?            @db.Timestamptz(3)
+  handledById String?              @db.Uuid
+  resolution  String?
+  ipAddress   String?
+  createdAt   DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime             @updatedAt @db.Timestamptz(3)
+
+  user   User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+  client Client? @relation(fields: [clientId], references: [id], onDelete: SetNull)
+
+  @@index([status, dueAt])
+  @@index([clientId])
+}
+
+/// Web Push subscription (VAPID) for a user's device.
+model PushSubscription {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @db.Uuid
+  endpoint   String    @unique
+  p256dh     String
+  auth       String
+  userAgent  String?
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  lastUsedAt DateTime? @db.Timestamptz(3)
+
+  @@index([userId])
+}
+
+enum AnnouncementAudience {
+  ALL_STAFF
+  TEAM_LEADS
+}
+
+/// Office announcements shown in the staff app (Today and Messages).
+model Announcement {
+  id          String               @id @default(uuid()) @db.Uuid
+  title       String
+  body        String
+  audience    AnnouncementAudience @default(ALL_STAFF)
+  pinned      Boolean              @default(false)
+  publishedAt DateTime             @default(now()) @db.Timestamptz(3)
+  expiresAt   DateTime?            @db.Timestamptz(3)
+  createdById String?              @db.Uuid
+  createdAt   DateTime             @default(now()) @db.Timestamptz(3)
+  deletedAt   DateTime?            @db.Timestamptz(3)
+
+  @@index([publishedAt])
+}
+
+/// Office ⇄ cleaner chat: one thread per staff member.
+model StaffMessage {
+  id           String    @id @default(uuid()) @db.Uuid
+  staffId      String    @db.Uuid
+  fromOffice   Boolean
+  authorUserId String?   @db.Uuid
+  body         String
+  readAt       DateTime? @db.Timestamptz(3)
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+
+  staff Staff @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@index([staffId, createdAt])
+}
+
+/// Offline sync: every queued op from the staff app is applied once (op id from the device).
+model SyncOp {
+  id         String   @id // client-generated op id
+  userId     String   @db.Uuid
+  kind       String
+  result     Json?
+  receivedAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([userId, receivedAt])
+}
+
+/// CASL: numbers that texted STOP (or were opted out by the office). Outbound SMS to them is suppressed
+/// until they text START. Each change is also written to ConsentRecord as proof.
+model SmsOptOut {
+  phone      String   @id // E.164
+  keyword    String // "STOP", "UNSUBSCRIBE", "admin"…
+  source     String // "twilio-inbound", "admin"
+  optedOutAt DateTime @default(now()) @db.Timestamptz(3)
+}
+
+enum WebhookDeliveryStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+}
+
+/// Outgoing webhooks (Zapier etc.): signed JSON POSTs for subscribed events.
+model WebhookEndpoint {
+  id          String    @id @default(uuid()) @db.Uuid
+  url         String
+  description String?
+  /// Event names, e.g. ["booking.created", "invoice.paid"]; empty = all
+  events      String[]  @default([])
+  /// HMAC secret, encrypted ("WebhookEndpoint.secret")
+  secretEnc   String
+  active      Boolean   @default(true)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+  createdById String?   @db.Uuid
+  deletedAt   DateTime? @db.Timestamptz(3)
+
+  deliveries WebhookDelivery[]
+}
+
+model WebhookDelivery {
+  id             String                @id @default(uuid()) @db.Uuid
+  endpointId     String                @db.Uuid
+  event          String
+  payload        Json
+  status         WebhookDeliveryStatus @default(PENDING)
+  attempts       Int                   @default(0)
+  lastStatusCode Int?
+  lastError      String?
+  nextAttemptAt  DateTime?             @db.Timestamptz(3)
+  deliveredAt    DateTime?             @db.Timestamptz(3)
+  createdAt      DateTime              @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime              @updatedAt @db.Timestamptz(3)
+
+  endpoint WebhookEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+
+  @@index([status, nextAttemptAt])
+  @@index([endpointId, createdAt])
+  @@index([createdAt]) // data retention sweep
+}

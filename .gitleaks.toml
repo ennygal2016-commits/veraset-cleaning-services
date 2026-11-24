@@ -1,0 +1,9 @@
+# gitleaks (CI "secrets" job): default rules plus an allowlist for the throwaway CI-only values in
+# .github/workflows/ci.yml and the documented placeholders in .env.example / deploy templates.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "CI-only dummy values and documented placeholders"
+paths = ['''\.env\.example$''', '''deploy/production\.env\.example$''']
+regexes = ['''ci-only-auth-secret-0123456789abcdef0123456789''', '''MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=''']

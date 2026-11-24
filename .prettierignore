@@ -1,0 +1,14 @@
+node_modules
+.next
+out
+build
+coverage
+playwright-report
+test-results
+pnpm-lock.yaml
+docs/design
+*.docx
+*.html
+CLAUDE.md
+docs
+.lighthouseci

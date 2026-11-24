@@ -1,0 +1,11 @@
+// Brightnest data model. Phase 3 fills this in; Phase 1 only wires up the client.
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  url        = env("DATABASE_URL")
+  extensions = [postgis]
+}

@@ -1,0 +1,203 @@
+// ─── Settings, holidays, audit log, inbound webhooks (PRD §7.14, §11) ───────
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  RESTORE
+  REVEAL // sensitive field decrypted and shown
+  EXPORT
+  LOGIN
+  LOGIN_FAILED
+  LOGOUT
+  SESSION_TIMEOUT
+  PERMISSION_DENIED
+  MFA_ENROLLED
+  MFA_VERIFIED
+  MFA_FAILED
+  MFA_BACKUP_CODES_REGENERATED
+  PASSWORD_RESET_REQUESTED
+  PASSWORD_CHANGED
+}
+
+enum ActorType {
+  USER
+  SYSTEM
+  WORKER
+  WEBHOOK
+}
+
+enum WebhookProvider {
+  STRIPE
+  TWILIO
+  POSTMARK
+  RESEND
+  QUICKBOOKS
+  XERO
+  OTHER
+}
+
+enum WebhookStatus {
+  RECEIVED
+  PROCESSED
+  FAILED
+  IGNORED
+}
+
+/// Key/value company settings, e.g. "company.profile", "policy.cancellation", "booking.leadTimeHours".
+model Setting {
+  key         String   @id
+  value       Json
+  description String?
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+  updatedById String?  @db.Uuid
+}
+
+/// Ontario statutory holidays (ESA public-holiday pay) and company closures.
+model Holiday {
+  id          String   @id @default(uuid()) @db.Uuid
+  date        DateTime @db.Date
+  name        String
+  province    String   @default("ON")
+  isStatutory Boolean  @default(true)
+  /// Company closed — no bookings offered.
+  closed      Boolean  @default(false)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  @@unique([date, province])
+}
+
+/// Append-only. Every create/update/delete with before/after values, plus sensitive reveals.
+model AuditLog {
+  id         String      @id @default(uuid()) @db.Uuid
+  actorType  ActorType   @default(USER)
+  actorId    String?     @db.Uuid
+  action     AuditAction
+  entityType String
+  entityId   String?
+  /// Field names only for *Enc columns — ciphertext and plaintext are never logged.
+  before     Json?
+  after      Json?
+  reason     String?
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime    @default(now()) @db.Timestamptz(3)
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId, createdAt])
+  @@index([actorId, createdAt])
+  @@index([action, createdAt])
+}
+
+/// Inbound webhooks, stored before processing for idempotency and replay.
+model WebhookEvent {
+  id          String          @id @default(uuid()) @db.Uuid
+  provider    WebhookProvider
+  externalId  String // Stripe event id, etc.
+  type        String // "payment_intent.succeeded"
+  payload     Json
+  status      WebhookStatus   @default(RECEIVED)
+  attempts    Int             @default(0)
+  error       String?
+  receivedAt  DateTime        @default(now()) @db.Timestamptz(3)
+  processedAt DateTime?       @db.Timestamptz(3)
+
+  @@unique([provider, externalId])
+  @@index([status, receivedAt])
+}
+
+/// Named filter sets for admin lists (e.g. "Commercial with balance"). Private unless shared.
+model SavedView {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  module    String // "clients"
+  name      String
+  query     String // URL query string of the filters
+  shared    Boolean  @default(false)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  @@unique([userId, module, name])
+  @@index([module, shared])
+}
+
+/// Driving minutes between two places (Google Distance Matrix), cached 30 days. Keys are rounded
+/// coordinates ("43.665,-79.335") or FSAs when a property has no coordinates.
+model TravelTimeCache {
+  originKey String
+  destKey   String
+  minutes   Int
+  /// "google" | "haversine" | "fsa"
+  source    String
+  fetchedAt DateTime @default(now()) @db.Timestamptz(3)
+
+  @@id([originKey, destKey])
+}
+
+/// Gapless document numbers (INV-0001, CN-0001): incremented inside the creating transaction.
+model NumberSequence {
+  key       String   @id
+  value     Int      @default(0)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+}
+
+enum IntegrationProvider {
+  QUICKBOOKS
+}
+
+enum IntegrationStatus {
+  CONNECTED
+  NEEDS_REAUTH
+  DISCONNECTED
+}
+
+/// OAuth connection to an accounting system. Tokens are encrypted ("IntegrationConnection.accessToken" / ".refreshToken").
+model IntegrationConnection {
+  id               String              @id @default(uuid()) @db.Uuid
+  provider         IntegrationProvider @unique
+  status           IntegrationStatus   @default(CONNECTED)
+  /// QuickBooks company id
+  realmId          String
+  companyName      String?
+  environment      String              @default("sandbox")
+  accessTokenEnc   String
+  refreshTokenEnc  String
+  accessExpiresAt  DateTime            @db.Timestamptz(3)
+  refreshExpiresAt DateTime?           @db.Timestamptz(3)
+  /// { items: { [serviceId | "fee" | "late_fee" | "default"]: qboItemId }, taxCodeId, exemptTaxCodeId, depositAccountId }
+  mapping          Json                @default("{}")
+  connectedById    String?             @db.Uuid
+  lastError        String?
+  createdAt        DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime            @updatedAt @db.Timestamptz(3)
+}
+
+enum SyncStatus {
+  PENDING
+  SYNCED
+  FAILED
+  SKIPPED
+}
+
+/// One row per record pushed to the accounting system: status, error, retry schedule, remote id.
+model SyncRecord {
+  id            String              @id @default(uuid()) @db.Uuid
+  provider      IntegrationProvider
+  /// "Client" | "Invoice" | "Payment" | "Refund" | "CreditNote"
+  entity        String
+  entityId      String              @db.Uuid
+  status        SyncStatus          @default(PENDING)
+  externalId    String?
+  /// QuickBooks SyncToken for updates
+  syncToken     String?
+  attempts      Int                 @default(0)
+  lastError     String?
+  nextAttemptAt DateTime?           @db.Timestamptz(3)
+  syncedAt      DateTime?           @db.Timestamptz(3)
+  createdAt     DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime            @updatedAt @db.Timestamptz(3)
+
+  @@unique([provider, entity, entityId])
+  @@index([status, nextAttemptAt])
+}

@@ -1,0 +1,186 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: 22
+  # Throwaway values for CI only (never real secrets): local Postgres/Redis services below.
+  DATABASE_URL: postgresql://brightnest:brightnest@localhost:5432/brightnest?schema=public
+  REDIS_URL: redis://localhost:6379
+  AUTH_SECRET: ci-only-auth-secret-0123456789abcdef0123456789
+  ENCRYPTION_KEY: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+  EMAIL_PROVIDER: console
+  NEXT_PUBLIC_APP_URL: http://localhost:3100
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  # ─── Static checks: style, types, unit tests, endpoint/secret/dependency gates ─────────────
+  check:
+    runs-on: ubuntu-latest
+    env:
+      SKIP_ENV_VALIDATION: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm format:check
+      - run: pnpm typecheck
+      - run: pnpm test
+      - name: Every server action / route handler validates, authorises and audits
+        run: pnpm audit:endpoints
+      - name: Secret scan (working tree)
+        run: pnpm scan:secrets
+      - name: Dependency audit (fails on unaccepted high/critical)
+        run: pnpm audit:deps
+      - name: Production deploy template keeps data in Canada
+        run: pnpm check:residency deploy/production.env.example
+
+  # ─── Secret scanning over the whole git history ─────────────────────────────────────────────
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: gitleaks
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # ─── Integration tests against real Postgres + Redis ────────────────────────────────────────
+  integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          {
+            POSTGRES_USER: brightnest,
+            POSTGRES_PASSWORD: brightnest,
+            POSTGRES_DB: brightnest,
+            POSTGRES_INITDB_ARGS: "--encoding=UTF8",
+          }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U brightnest" --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:deploy
+      - run: pnpm db:seed
+      - run: pnpm test:int
+
+  # ─── Accessibility (axe on every public/portal/staff page), keyboard flows, SEO ─────────────
+  e2e-a11y:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          {
+            POSTGRES_USER: brightnest,
+            POSTGRES_PASSWORD: brightnest,
+            POSTGRES_DB: brightnest,
+            POSTGRES_INITDB_ARGS: "--encoding=UTF8",
+          }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U brightnest" --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+    env:
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm db:deploy
+      - run: pnpm db:seed
+      # Playwright starts `pnpm dev --port 3100` (webServer) and warms routes in global-setup.
+      - run: pnpm exec playwright test e2e/a11y.spec.ts e2e/a11y-pages.spec.ts e2e/keyboard.spec.ts e2e/seo.spec.ts e2e/crm.spec.ts
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with: { name: playwright-report, path: playwright-report, retention-days: 7 }
+
+  # ─── Lighthouse CI: mobile performance 90+, LCP < 2.5 s on /, a service, a city, /book ──────
+  lighthouse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          {
+            POSTGRES_USER: brightnest,
+            POSTGRES_PASSWORD: brightnest,
+            POSTGRES_DB: brightnest,
+            POSTGRES_INITDB_ARGS: "--encoding=UTF8",
+          }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U brightnest" --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:7
+        ports: ["6379:6379"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:deploy
+      - run: pnpm db:seed
+      - run: pnpm build
+      - name: Lighthouse CI (budgets in lighthouserc.json)
+        run: pnpm dlx @lhci/cli@0.15.1 autorun
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: lighthouse, path: .lighthouseci, retention-days: 14 }
+
+  # ─── Admin latency budget (p95 < 500 ms on seed data) ───────────────────────────────────────
+  perf:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          {
+            POSTGRES_USER: brightnest,
+            POSTGRES_PASSWORD: brightnest,
+            POSTGRES_DB: brightnest,
+            POSTGRES_INITDB_ARGS: "--encoding=UTF8",
+          }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U brightnest" --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "${{ env.NODE_VERSION }}", cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:deploy
+      - run: pnpm db:seed
+      - run: pnpm perf:admin

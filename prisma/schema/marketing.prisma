@@ -1,0 +1,153 @@
+// ─── Marketing: redirects, media, team bios, review requests, campaigns (Phase 18) ───
+
+/// 301 (or 302) redirects applied by the middleware for public paths.
+model Redirect {
+  id          String    @id @default(uuid()) @db.Uuid
+  fromPath    String    @unique // "/old-page" (no query string)
+  toPath      String // "/new-page" or https://…
+  permanent   Boolean   @default(true)
+  hits        Int       @default(0)
+  lastHitAt   DateTime? @db.Timestamptz(3)
+  note        String?
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+  createdById String?   @db.Uuid
+}
+
+/// Public images for the website (blog covers, inline images, team photos). Served at /media/{id}.
+model MediaAsset {
+  id          String    @id @default(uuid()) @db.Uuid
+  key         String    @unique // media/{id}/{file}
+  filename    String
+  contentType String
+  sizeBytes   Int
+  width       Int?
+  height      Int?
+  alt         String    @default("")
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+  createdById String?   @db.Uuid
+  deletedAt   DateTime? @db.Timestamptz(3)
+
+  teamBios TeamBio[]
+}
+
+/// "Meet the team" cards on /about.
+model TeamBio {
+  id          String        @id @default(uuid()) @db.Uuid
+  name        String
+  role        String
+  bio         String
+  photoId     String?       @db.Uuid
+  staffId     String?       @db.Uuid
+  status      PublishStatus @default(DRAFT)
+  publishedAt DateTime?     @db.Timestamptz(3)
+  sortOrder   Int           @default(0)
+  createdAt   DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime      @updatedAt @db.Timestamptz(3)
+  createdById String?       @db.Uuid
+  deletedAt   DateTime?     @db.Timestamptz(3)
+
+  photo MediaAsset? @relation(fields: [photoId], references: [id], onDelete: SetNull)
+
+  @@index([status, sortOrder])
+}
+
+/// A Google review link sent after a 5-star rating — at most one per client per 90 days.
+model ReviewRequest {
+  id        String   @id @default(uuid()) @db.Uuid
+  clientId  String   @db.Uuid
+  jobId     String?  @db.Uuid
+  sentAt    DateTime @default(now()) @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  client Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  @@index([clientId, sentAt])
+}
+
+enum CampaignChannel {
+  EMAIL // sent by our email provider
+  MAILCHIMP // audience synced; the office sends from Mailchimp
+  BREVO
+}
+
+enum CampaignStatus {
+  DRAFT
+  SCHEDULED
+  SENDING
+  SENT
+  SYNCED
+  CANCELLED
+}
+
+enum CampaignRecipientStatus {
+  QUEUED
+  SENT
+  SKIPPED
+  FAILED
+}
+
+/// Saved audience: rules from src/lib/marketing/segments.ts.
+model Segment {
+  id          String    @id @default(uuid()) @db.Uuid
+  name        String
+  rules       Json      @default("{}")
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+  createdById String?   @db.Uuid
+  deletedAt   DateTime? @db.Timestamptz(3)
+
+  campaigns Campaign[]
+}
+
+model Campaign {
+  id             String          @id @default(uuid()) @db.Uuid
+  name           String
+  subject        String
+  preheader      String?
+  /// Plain text with {{contact.firstName}} variables; blank lines = paragraphs.
+  body           String
+  ctaLabel       String?
+  ctaUrl         String?
+  channel        CampaignChannel @default(EMAIL)
+  status         CampaignStatus  @default(DRAFT)
+  segmentId      String?         @db.Uuid
+  /// Rules snapshot used for the send (the saved segment may change later).
+  rules          Json            @default("{}")
+  scheduledAt    DateTime?       @db.Timestamptz(3)
+  sentAt         DateTime?       @db.Timestamptz(3)
+  recipientCount Int             @default(0)
+  sentCount      Int             @default(0)
+  skippedCount   Int             @default(0)
+  failedCount    Int             @default(0)
+  externalRef    String? // Mailchimp tag / Brevo list id
+  createdAt      DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime        @updatedAt @db.Timestamptz(3)
+  createdById    String?         @db.Uuid
+  deletedAt      DateTime?       @db.Timestamptz(3)
+
+  segment    Segment?            @relation(fields: [segmentId], references: [id], onDelete: SetNull)
+  recipients CampaignRecipient[]
+
+  @@index([status, scheduledAt])
+}
+
+model CampaignRecipient {
+  id         String                  @id @default(uuid()) @db.Uuid
+  campaignId String                  @db.Uuid
+  contactId  String?                 @db.Uuid
+  clientId   String?                 @db.Uuid
+  email      String
+  firstName  String?
+  status     CampaignRecipientStatus @default(QUEUED)
+  skipReason String?
+  messageId  String?
+  sentAt     DateTime?               @db.Timestamptz(3)
+  createdAt  DateTime                @default(now()) @db.Timestamptz(3)
+
+  campaign Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, email])
+  @@index([campaignId, status])
+}

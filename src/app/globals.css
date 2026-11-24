@@ -1,0 +1,255 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/*
+ * Brightnest design tokens. Every colour, radius and shadow lives here.
+ * Components use the Tailwind utilities these generate (bg-green, text-ink-2,
+ * rounded-card, shadow-raised…) — never raw hex values.
+ */
+:root {
+  /* Ink (text + dark surfaces) */
+  --ink: #0b2230;
+  --ink-2: #3c5260;
+  --ink-muted: #5b6e7a; /* "muted" in CLAUDE.md */
+  --ink-line: #23394a; /* hairlines on ink surfaces */
+  --on-ink: #ffffff;
+  --on-ink-muted: #b9c7ce; /* secondary text on ink surfaces */
+  --green-on-ink: #5fd3b0; /* savings / positive amounts on ink surfaces (AA on ink) */
+  --ink-hover: #142e3e; /* hover fill on ink surfaces */
+
+  /* Neutrals */
+  --line: #e3e9ec;
+  --line-strong: #cfd9dd; /* input + outline-button borders */
+  --ground: #f5f8f7;
+  --admin-ground: #f2f5f4;
+  --surface: #ffffff;
+  --neutral-tint: #eef2f3; /* "completed" chip, subtle fills */
+
+  /* Brand */
+  --green: #0e7c66;
+  /* Report charts: categorical order validated for CVD + normal-vision separation (dataviz validator) */
+  --chart-1: #008f6e;
+  --chart-2: #1d4ed8;
+  --chart-3: #d98e00;
+  --chart-4: #c2569b;
+  --chart-5: #6250d6;
+  --green-dark: #0a5f4e;
+  --green-tint: #e3f3ee;
+  --sun: #ffc94a; /* highlights only — never text on white */
+  --sun-tint: #fff4d6;
+  --sun-ink: #7a5200; /* text on sun / sun-tint */
+
+  /* Status */
+  --coral: #c2410c;
+  --coral-tint: #fdece3;
+  --blue: #1d4ed8;
+  --blue-tint: #e6edfd;
+
+  /* shadcn semantic aliases → brand */
+  --background: var(--ground);
+  --foreground: var(--ink);
+  --card: var(--surface);
+  --card-foreground: var(--ink);
+  --popover: var(--surface);
+  --popover-foreground: var(--ink);
+  --primary: var(--green);
+  --primary-foreground: #ffffff;
+  --secondary: var(--surface);
+  --secondary-foreground: var(--ink);
+  --muted: var(--neutral-tint);
+  --muted-foreground: var(--ink-muted);
+  --accent: var(--green-tint);
+  --accent-foreground: var(--ink);
+  --destructive: var(--coral);
+  --border: var(--line);
+  --input: var(--line-strong);
+  --ring: var(--green);
+  --radius: 12px;
+}
+
+@theme inline {
+  /* Fonts (variables set by next/font in app/layout.tsx) */
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-bricolage), var(--font-inter), ui-sans-serif, sans-serif;
+
+  /* Brand colours */
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-line: var(--ink-line);
+  --color-ink-hover: var(--ink-hover);
+  --color-on-ink: var(--on-ink);
+  --color-on-ink-muted: var(--on-ink-muted);
+  --color-green-on-ink: var(--green-on-ink);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ground: var(--ground);
+  --color-admin-ground: var(--admin-ground);
+  --color-surface: var(--surface);
+  --color-neutral-tint: var(--neutral-tint);
+  --color-green: var(--green);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-green-dark: var(--green-dark);
+  --color-green-tint: var(--green-tint);
+  --color-sun: var(--sun);
+  --color-sun-tint: var(--sun-tint);
+  --color-sun-ink: var(--sun-ink);
+  --color-coral: var(--coral);
+  --color-coral-tint: var(--coral-tint);
+  --color-blue: var(--blue);
+  --color-blue-tint: var(--blue-tint);
+
+  /* shadcn semantic colours */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Radii */
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 20px;
+  --radius-input: 12px;
+  --radius-card: 20px; /* marketing cards */
+  --radius-card-admin: 16px;
+  --radius-option: 16px; /* booking option cards */
+  --radius-pill: 999px;
+
+  /* Shadows (ink-tinted, from the design canvas) */
+  --shadow-card: 0 1px 2px rgb(11 34 48 / 0.04);
+  --shadow-raised: 0 12px 32px rgb(11 34 48 / 0.08);
+  --shadow-pop: 0 24px 48px rgb(11 34 48 / 0.18);
+  --shadow-float: 0 4px 12px rgb(11 34 48 / 0.25);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  /* Scroll containers contain their absolutely positioned children: otherwise `sr-only` labels
+     inside a wide table escape the scroller and widen the whole page on phones. */
+  .overflow-x-auto,
+  .overflow-auto {
+    position: relative;
+  }
+  body {
+    @apply bg-background font-sans text-foreground antialiased;
+  }
+  h1,
+  h2,
+  h3,
+  .font-display {
+    letter-spacing: -0.02em;
+  }
+  /* Visible focus ring everywhere (WCAG 2.4.7) */
+  :focus-visible {
+    outline: 2px solid var(--green);
+    outline-offset: 2px;
+  }
+}
+
+@layer utilities {
+  /* Small uppercase section label ("SERVICES", "WHY BRIGHTNEST") */
+  .eyebrow {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .container-marketing {
+    margin-inline: auto;
+    max-width: 1200px;
+    padding-inline: 32px;
+  }
+  @media (max-width: 639px) {
+    .container-marketing {
+      padding-inline: 20px;
+    }
+  }
+  .section-y {
+    padding-block: 104px;
+  }
+  @media (max-width: 767px) {
+    .section-y {
+      padding-block: 64px;
+    }
+  }
+}
+
+/* Consent banner is in the static HTML; hidden before paint once a choice exists (ConsentPreflight). */
+html[data-consent="set"] [data-consent-banner] {
+  display: none;
+}
+
+/* Admin rich-text editor (TipTap): readable structure while editing. Stored content is blocks. */
+.prose-editor > * + * {
+  margin-top: 0.75em;
+}
+.prose-editor h2 {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+.prose-editor h3 {
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+.prose-editor ul {
+  list-style: disc;
+  padding-left: 1.5rem;
+}
+.prose-editor ol {
+  list-style: decimal;
+  padding-left: 1.5rem;
+}
+.prose-editor blockquote {
+  border-left: 4px solid var(--color-sun);
+  padding-left: 1rem;
+  font-weight: 600;
+}
+.prose-editor a {
+  color: var(--color-green);
+  text-decoration: underline;
+}
+.prose-editor img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 12px;
+}
+.prose-editor img.ProseMirror-selectednode {
+  outline: 3px solid var(--color-green);
+}
+.prose-editor p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  color: var(--color-muted);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}

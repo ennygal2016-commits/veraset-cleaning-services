@@ -1,0 +1,319 @@
+// ─── Supplies, equipment, keys, suppliers, purchase orders (PRD §7.10) ──────
+
+enum StockLocationType {
+  WAREHOUSE
+  OFFICE
+  VAN
+}
+
+enum StockMovementReason {
+  PURCHASE
+  ISSUE // to a cleaner / van
+  RETURN
+  JOB_USAGE
+  TRANSFER
+  ADJUSTMENT
+  WRITE_OFF
+}
+
+enum EquipmentStatus {
+  AVAILABLE
+  ISSUED
+  IN_REPAIR
+  RETIRED
+}
+
+enum KeyStatus {
+  IN_OFFICE
+  CHECKED_OUT
+  RETURNED_TO_CLIENT
+  LOST
+}
+
+enum KeyMovementType {
+  RECEIVED_FROM_CLIENT
+  CHECK_OUT
+  CHECK_IN
+  RETURNED_TO_CLIENT
+  REPORTED_LOST
+}
+
+enum PurchaseOrderStatus {
+  DRAFT
+  SENT
+  PARTIALLY_RECEIVED
+  RECEIVED
+  CANCELLED
+}
+
+model Supplier {
+  id            String    @id @default(uuid()) @db.Uuid
+  name          String
+  contactName   String?
+  email         String?
+  phone         String?
+  website       String?
+  accountNumber String?
+  notes         String?
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @db.Timestamptz(3)
+  createdById   String?   @db.Uuid
+  deletedAt     DateTime? @db.Timestamptz(3)
+
+  items          InventoryItem[]
+  purchaseOrders PurchaseOrder[]
+}
+
+/// Consumable supplies (chemicals with SDS sheets, cloths, bags).
+model InventoryItem {
+  id            String    @id @default(uuid()) @db.Uuid
+  sku           String    @unique
+  name          String
+  category      String // "Chemicals", "Cloths & pads", "Bags & liners"
+  unit          String // "bottle", "pack", "case"
+  unitCostCents Int
+  reorderPoint  Int       @default(0)
+  reorderQty    Int       @default(0)
+  sdsUrl        String? // Safety Data Sheet (WHMIS) — external link
+  /// Uploaded SDS PDF (private storage key; served via signed URL)
+  sdsKey        String?
+  sdsName       String?
+  supplierId    String?   @db.Uuid
+  active        Boolean   @default(true)
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @db.Timestamptz(3)
+  createdById   String?   @db.Uuid
+  deletedAt     DateTime? @db.Timestamptz(3)
+
+  supplier     Supplier?               @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  levels       StockLevel[]
+  movements    StockMovement[]
+  poLines      PurchaseOrderLine[]
+  requestLines SupplyRequestLine[]
+  estimates    ServiceSupplyEstimate[]
+}
+
+model StockLocation {
+  id        String            @id @default(uuid()) @db.Uuid
+  name      String            @unique // "Main warehouse", "Van 2"
+  type      StockLocationType
+  staffId   String?           @db.Uuid // van driver
+  /// Team whose van this is (supply requests from its members are issued here)
+  teamId    String?           @db.Uuid
+  active    Boolean           @default(true)
+  createdAt DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime          @updatedAt @db.Timestamptz(3)
+
+  staff     Staff?          @relation(fields: [staffId], references: [id], onDelete: SetNull)
+  levels    StockLevel[]
+  movements StockMovement[]
+  equipment Equipment[]
+}
+
+/// Current quantity per item per location (kept in sync with StockMovement in a transaction).
+model StockLevel {
+  itemId     String   @db.Uuid
+  locationId String   @db.Uuid
+  quantity   Int      @default(0)
+  updatedAt  DateTime @updatedAt @db.Timestamptz(3)
+
+  item     InventoryItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  location StockLocation @relation(fields: [locationId], references: [id], onDelete: Cascade)
+
+  @@id([itemId, locationId])
+}
+
+/// Append-only ledger. Positive quantity = into the location, negative = out.
+model StockMovement {
+  id              String              @id @default(uuid()) @db.Uuid
+  itemId          String              @db.Uuid
+  locationId      String              @db.Uuid
+  quantity        Int
+  reason          StockMovementReason
+  unitCostCents   Int?
+  jobId           String?             @db.Uuid
+  staffId         String?             @db.Uuid
+  purchaseOrderId String?             @db.Uuid
+  /// Both halves of a transfer share this id
+  transferId      String?             @db.Uuid
+  supplyRequestId String?             @db.Uuid
+  note            String?
+  occurredAt      DateTime            @default(now()) @db.Timestamptz(3)
+  createdAt       DateTime            @default(now()) @db.Timestamptz(3)
+  createdById     String?             @db.Uuid
+
+  item          InventoryItem  @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  location      StockLocation  @relation(fields: [locationId], references: [id], onDelete: Restrict)
+  job           Job?           @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  staff         Staff?         @relation(fields: [staffId], references: [id], onDelete: SetNull)
+  purchaseOrder PurchaseOrder? @relation(fields: [purchaseOrderId], references: [id], onDelete: SetNull)
+
+  @@index([itemId, occurredAt])
+  @@index([locationId])
+}
+
+model Equipment {
+  id             String          @id @default(uuid()) @db.Uuid
+  serialNumber   String          @unique
+  name           String // "Miele C3 vacuum"
+  type           String // "Vacuum", "Steamer"
+  status         EquipmentStatus @default(AVAILABLE)
+  holderStaffId  String?         @db.Uuid
+  locationId     String?         @db.Uuid
+  purchasedOn    DateTime?       @db.Date
+  costCents      Int?
+  lastServicedOn DateTime?       @db.Date
+  /// [{ date, note, costCents }]
+  maintenanceLog Json            @default("[]")
+  notes          String?
+  createdAt      DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime        @updatedAt @db.Timestamptz(3)
+  createdById    String?         @db.Uuid
+  deletedAt      DateTime?       @db.Timestamptz(3)
+
+  holder   Staff?         @relation(fields: [holderStaffId], references: [id], onDelete: SetNull)
+  location StockLocation? @relation(fields: [locationId], references: [id], onDelete: SetNull)
+
+  @@index([status])
+}
+
+/// Client keys / fobs held by the company. Tag is printed on the key, never the address.
+model KeyRecord {
+  id               String    @id @default(uuid()) @db.Uuid
+  tag              String    @unique // "K-0042"
+  clientId         String    @db.Uuid
+  propertyId       String    @db.Uuid
+  description      String? // "2 keys + fob"
+  status           KeyStatus @default(IN_OFFICE)
+  holderStaffId    String?   @db.Uuid
+  /// When the current sign-out happened (keys out > 24 h alert); null when in the office
+  checkedOutAt     DateTime? @db.Timestamptz(3)
+  /// The overdue alert for the current sign-out was sent
+  overdueAlertedAt DateTime? @db.Timestamptz(3)
+  createdAt        DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime  @updatedAt @db.Timestamptz(3)
+  createdById      String?   @db.Uuid
+  deletedAt        DateTime? @db.Timestamptz(3)
+
+  client    Client        @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  property  Property      @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  holder    Staff?        @relation(fields: [holderStaffId], references: [id], onDelete: SetNull)
+  movements KeyMovement[]
+
+  @@index([status])
+}
+
+model KeyMovement {
+  id           String          @id @default(uuid()) @db.Uuid
+  keyId        String          @db.Uuid
+  type         KeyMovementType
+  staffId      String?         @db.Uuid
+  note         String?
+  /// Visit the key went out for
+  jobId        String?         @db.Uuid
+  /// Signature drawn by the person taking/returning the key (PNG, private storage) + typed name
+  signatureKey String?
+  signedName   String?
+  occurredAt   DateTime        @default(now()) @db.Timestamptz(3)
+  recordedById String?         @db.Uuid
+
+  key   KeyRecord @relation(fields: [keyId], references: [id], onDelete: Cascade)
+  staff Staff?    @relation(fields: [staffId], references: [id], onDelete: SetNull)
+
+  @@index([keyId, occurredAt])
+}
+
+model PurchaseOrder {
+  id          String              @id @default(uuid()) @db.Uuid
+  number      String              @unique // PO-2026-0001
+  supplierId  String              @db.Uuid
+  status      PurchaseOrderStatus @default(DRAFT)
+  orderedAt   DateTime?           @db.Timestamptz(3)
+  expectedOn  DateTime?           @db.Date
+  receivedAt  DateTime?           @db.Timestamptz(3)
+  totalCents  Int                 @default(0)
+  notes       String?
+  createdAt   DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime            @updatedAt @db.Timestamptz(3)
+  createdById String?             @db.Uuid
+  deletedAt   DateTime?           @db.Timestamptz(3)
+
+  supplier  Supplier            @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  lines     PurchaseOrderLine[]
+  movements StockMovement[]
+
+  @@index([status])
+}
+
+model PurchaseOrderLine {
+  id               String @id @default(uuid()) @db.Uuid
+  purchaseOrderId  String @db.Uuid
+  itemId           String @db.Uuid
+  quantity         Int
+  receivedQuantity Int    @default(0)
+  unitCostCents    Int
+
+  purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  item          InventoryItem @relation(fields: [itemId], references: [id], onDelete: Restrict)
+
+  @@index([purchaseOrderId])
+}
+
+enum SupplyRequestStatus {
+  PENDING
+  APPROVED
+  DENIED
+  ISSUED
+  CANCELLED
+}
+
+/// A cleaner asks for supplies from the staff app; the office approves/denies and issues from stock.
+model SupplyRequest {
+  id             String              @id @default(uuid()) @db.Uuid
+  number         Int                 @unique @default(autoincrement()) // SR-12
+  staffId        String              @db.Uuid
+  status         SupplyRequestStatus @default(PENDING)
+  note           String?
+  decidedById    String?             @db.Uuid
+  decidedAt      DateTime?           @db.Timestamptz(3)
+  decisionNote   String?
+  /// Issued from this location (into the requester's van when they have one)
+  fromLocationId String?             @db.Uuid
+  toLocationId   String?             @db.Uuid
+  issuedAt       DateTime?           @db.Timestamptz(3)
+  issuedById     String?             @db.Uuid
+  createdAt      DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime            @updatedAt @db.Timestamptz(3)
+
+  staff Staff               @relation(fields: [staffId], references: [id], onDelete: Restrict)
+  lines SupplyRequestLine[]
+
+  @@index([status, createdAt])
+  @@index([staffId, createdAt])
+}
+
+model SupplyRequestLine {
+  id               String @id @default(uuid()) @db.Uuid
+  requestId        String @db.Uuid
+  itemId           String @db.Uuid
+  quantity         Int
+  /// What was approved (may be less than asked)
+  approvedQuantity Int?
+
+  request SupplyRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  item    InventoryItem @relation(fields: [itemId], references: [id], onDelete: Restrict)
+
+  @@index([requestId])
+}
+
+/// Expected consumption per visit of a service, in thousandths of the item's unit (250 = a quarter bottle).
+model ServiceSupplyEstimate {
+  serviceId  String   @db.Uuid
+  itemId     String   @db.Uuid
+  milliUnits Int
+  updatedAt  DateTime @updatedAt @db.Timestamptz(3)
+
+  item InventoryItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@id([serviceId, itemId])
+}

@@ -1,0 +1,184 @@
+// ─── Checklists, photos, inspections, incidents (PRD §7.9) ──────────────────
+
+enum ChecklistResultStatus {
+  PENDING
+  DONE
+  SKIPPED
+  NOT_APPLICABLE
+}
+
+enum PhotoKind {
+  BEFORE
+  AFTER
+  ISSUE
+  DAMAGE
+  INSPECTION
+  OTHER
+}
+
+enum IncidentType {
+  DAMAGE
+  INJURY
+  LOST_ITEM
+  LOCKOUT
+  THEFT_ALLEGATION
+  OTHER
+}
+
+enum InsuranceClaimStatus {
+  NOT_FILED
+  FILED
+  APPROVED
+  DENIED
+  PAID
+}
+
+enum IncidentStatus {
+  OPEN
+  INVESTIGATING
+  CLAIM_FILED
+  RESOLVED
+}
+
+model ChecklistTemplate {
+  id          String    @id @default(uuid()) @db.Uuid
+  name        String
+  description String?
+  serviceId   String?   @db.Uuid
+  /// Property-specific copy ("Customise for this property"); hidden from the template list
+  propertyId  String?   @db.Uuid
+  active      Boolean   @default(true)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+  createdById String?   @db.Uuid
+  deletedAt   DateTime? @db.Timestamptz(3)
+
+  service    Service?        @relation("ServiceChecklists", fields: [serviceId], references: [id], onDelete: SetNull)
+  defaultFor Service[]       @relation("ServiceDefaultChecklist")
+  items      ChecklistItem[]
+  properties Property[]
+  jobs       Job[]
+}
+
+model ChecklistItem {
+  id            String   @id @default(uuid()) @db.Uuid
+  templateId    String   @db.Uuid
+  room          String // "Kitchen", "Bathrooms", "Bedrooms & living", "Throughout"
+  label         String
+  requiresPhoto Boolean  @default(false)
+  isAddOn       Boolean  @default(false)
+  sortOrder     Int      @default(0)
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime @updatedAt @db.Timestamptz(3)
+
+  template ChecklistTemplate    @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  results  JobChecklistResult[]
+
+  @@index([templateId, sortOrder])
+}
+
+/// Per-job copy of a checklist item (room + label snapshotted so template edits don't rewrite history).
+model JobChecklistResult {
+  id              String                @id @default(uuid()) @db.Uuid
+  jobId           String                @db.Uuid
+  checklistItemId String?               @db.Uuid
+  room            String
+  label           String
+  status          ChecklistResultStatus @default(PENDING)
+  note            String?
+  completedById   String?               @db.Uuid // Staff id
+  /// Team lead reassigned this task to a crew member (Staff id)
+  assignedStaffId String?               @db.Uuid
+  completedAt     DateTime?             @db.Timestamptz(3)
+  sortOrder       Int                   @default(0)
+  createdAt       DateTime              @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime              @updatedAt @db.Timestamptz(3)
+
+  job    Job            @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  item   ChecklistItem? @relation(fields: [checklistItemId], references: [id], onDelete: SetNull)
+  photos JobPhoto[]
+
+  @@index([jobId, sortOrder])
+}
+
+model JobPhoto {
+  id                String    @id @default(uuid()) @db.Uuid
+  jobId             String    @db.Uuid
+  checklistResultId String?   @db.Uuid
+  inspectionId      String?   @db.Uuid
+  incidentId        String?   @db.Uuid
+  kind              PhotoKind
+  storageKey        String // S3 key; served via signed URL
+  caption           String?
+  /// Offline queue op id: the same photo uploaded twice is stored once
+  clientOpId        String?   @unique
+  takenAt           DateTime? @db.Timestamptz(3)
+  uploadedById      String?   @db.Uuid
+  createdAt         DateTime  @default(now()) @db.Timestamptz(3)
+  deletedAt         DateTime? @db.Timestamptz(3)
+
+  job             Job                 @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  checklistResult JobChecklistResult? @relation(fields: [checklistResultId], references: [id], onDelete: SetNull)
+  inspection      Inspection?         @relation(fields: [inspectionId], references: [id], onDelete: SetNull)
+  incident        Incident?           @relation(fields: [incidentId], references: [id], onDelete: SetNull)
+
+  @@index([jobId, kind])
+  @@index([createdAt]) // data retention sweep
+}
+
+/// Supervisor inspection, scored 0–100.
+model Inspection {
+  id              String    @id @default(uuid()) @db.Uuid
+  jobId           String    @db.Uuid
+  inspectorId     String?   @db.Uuid // Staff (team lead) when inspected from the staff app
+  /// Office user who inspected (admin form)
+  inspectorUserId String?   @db.Uuid
+  score           Int
+  results         Json // [{ room, label, pass, note }]
+  notes           String?
+  inspectedAt     DateTime  @default(now()) @db.Timestamptz(3)
+  createdAt       DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @db.Timestamptz(3)
+  deletedAt       DateTime? @db.Timestamptz(3)
+
+  job       Job        @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  inspector Staff?     @relation(fields: [inspectorId], references: [id], onDelete: Restrict)
+  photos    JobPhoto[]
+
+  @@index([jobId])
+  @@index([inspectorId, inspectedAt])
+}
+
+/// Damage / injury / lost-item reports with cost and insurance-claim tracking.
+model Incident {
+  id                   String               @id @default(uuid()) @db.Uuid
+  type                 IncidentType
+  status               IncidentStatus       @default(OPEN)
+  jobId                String?              @db.Uuid
+  propertyId           String?              @db.Uuid
+  staffId              String?              @db.Uuid
+  ticketId             String?              @db.Uuid
+  description          String
+  occurredAt           DateTime             @db.Timestamptz(3)
+  estimatedCostCents   Int?
+  settledCostCents     Int?
+  insuranceClaimNumber String?
+  claimStatus          InsuranceClaimStatus @default(NOT_FILED)
+  /// Office-uploaded photos/documents [{ key, name, size, contentType }] (staff-app photos are JobPhoto rows)
+  attachments          Json?
+  insurer              String?
+  resolution           String?
+  resolvedAt           DateTime?            @db.Timestamptz(3)
+  createdAt            DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime             @updatedAt @db.Timestamptz(3)
+  createdById          String?              @db.Uuid
+  deletedAt            DateTime?            @db.Timestamptz(3)
+
+  job      Job?       @relation(fields: [jobId], references: [id], onDelete: SetNull)
+  property Property?  @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+  staff    Staff?     @relation(fields: [staffId], references: [id], onDelete: SetNull)
+  ticket   Ticket?    @relation(fields: [ticketId], references: [id], onDelete: SetNull)
+  photos   JobPhoto[]
+
+  @@index([status])
+}

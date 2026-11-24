@@ -1,0 +1,332 @@
+// ─── Recurring plans, jobs, assignments, teams (PRD §7.4–7.5) ───────────────
+
+enum PlanStatus {
+  ACTIVE
+  PAUSED
+  ENDED
+}
+
+/// Lifecycle: REQUESTED → CONFIRMED → SCHEDULED → EN_ROUTE → IN_PROGRESS → COMPLETED → INVOICED → PAID.
+/// CANCELLED and NO_ACCESS are side states. DRAFT = created in admin, not yet confirmed.
+/// "Late" and "Issue" are derived (window vs check-in; issueReportedAt), not stored statuses.
+enum JobStatus {
+  DRAFT
+  REQUESTED
+  CONFIRMED
+  SCHEDULED
+  EN_ROUTE
+  IN_PROGRESS
+  COMPLETED
+  INVOICED
+  PAID
+  CANCELLED
+  NO_ACCESS
+}
+
+enum AssignmentRole {
+  LEAD
+  CLEANER
+  TRAINEE
+}
+
+enum AssignmentStatus {
+  ASSIGNED
+  ACKNOWLEDGED
+  DECLINED
+}
+
+model RecurringPlan {
+  id                String     @id @default(uuid()) @db.Uuid
+  clientId          String     @db.Uuid
+  propertyId        String     @db.Uuid
+  serviceId         String     @db.Uuid
+  quoteId           String?    @db.Uuid
+  frequency         Frequency
+  /// RFC 5545 RRULE, e.g. "FREQ=WEEKLY;INTERVAL=2;BYDAY=TH"
+  rrule             String
+  startDate         DateTime   @db.Date
+  endDate           DateTime?  @db.Date
+  /// Arrival window start as minutes after midnight, America/Toronto (e.g. 540 = 9:00)
+  windowStartMinute Int
+  windowMinutes     Int        @default(120)
+  /// Locked price per visit. Pricing changes don't touch it until the office re-prices.
+  priceCents        Int
+  pricingSnapshot   Json // rule version ids + breakdown at the time of pricing
+  addOnIds          String[]   @default([]) @db.Uuid
+  defaultTeamId     String?    @db.Uuid
+  status            PlanStatus @default(ACTIVE)
+  pausedUntil       DateTime?  @db.Date
+  /// Jobs are generated through this date (kept ~8 weeks ahead by the worker).
+  generatedThrough  DateTime?  @db.Date
+  notes             String?
+  createdAt         DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime   @updatedAt @db.Timestamptz(3)
+  createdById       String?    @db.Uuid
+  deletedAt         DateTime?  @db.Timestamptz(3)
+
+  client      Client   @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  property    Property @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  service     Service  @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  quote       Quote?   @relation(fields: [quoteId], references: [id], onDelete: SetNull)
+  defaultTeam Team?    @relation(fields: [defaultTeamId], references: [id], onDelete: SetNull)
+  jobs        Job[]
+
+  @@index([status, generatedThrough])
+  @@index([clientId])
+}
+
+model Job {
+  id                   String    @id @default(uuid()) @db.Uuid
+  number               Int       @unique @default(autoincrement()) // shown as J-1040
+  clientId             String    @db.Uuid
+  propertyId           String    @db.Uuid
+  serviceId            String    @db.Uuid
+  planId               String?   @db.Uuid
+  quoteId              String?   @db.Uuid
+  teamId               String?   @db.Uuid
+  status               JobStatus @default(REQUESTED)
+  /// Calendar day in America/Toronto — used for day views and the (date, status) index.
+  serviceDate          DateTime  @db.Date
+  /// 2-hour arrival window, stored in UTC.
+  windowStart          DateTime  @db.Timestamptz(3)
+  windowEnd            DateTime  @db.Timestamptz(3)
+  estimatedMinutes     Int // labour minutes ÷ team size
+  teamSize             Int       @default(2)
+  frequency            Frequency @default(ONE_TIME)
+  bedrooms             Int?
+  bathrooms            Int?
+  sizeBand             SizeBand?
+  dirtinessLevel       Int       @default(1) // 1–3
+  hasPets              Boolean   @default(false)
+  // Money (CAD cents). totalCents = subtotal − discount + surcharge + tax
+  subtotalCents        Int
+  surchargeCents       Int       @default(0)
+  discountCents        Int       @default(0)
+  taxCents             Int
+  totalCents           Int
+  pricingSnapshot      Json
+  promoId              String?   @db.Uuid
+  /// Gift card entered at checkout; its balance is applied when the visit is invoiced.
+  giftCardId           String?   @db.Uuid
+  billable             Boolean   @default(true)
+  // Re-clean: linked to the original, non-billable by default, claim within 24h of completion
+  isReclean            Boolean   @default(false)
+  recleanOfId          String?   @db.Uuid
+  instructions         String?
+  internalNotes        String?
+  checklistTemplateId  String?   @db.Uuid
+  // Field timeline
+  confirmedAt          DateTime? @db.Timestamptz(3)
+  enRouteAt            DateTime? @db.Timestamptz(3)
+  checkedInAt          DateTime? @db.Timestamptz(3)
+  checkedOutAt         DateTime? @db.Timestamptz(3)
+  completedAt          DateTime? @db.Timestamptz(3)
+  issueReportedAt      DateTime? @db.Timestamptz(3)
+  cancelledAt          DateTime? @db.Timestamptz(3)
+  cancelReason         String?
+  cancellationFeeCents Int       @default(0)
+  // Client rating (1–5); ≤3 opens a ticket automatically
+  rating               Int?
+  ratingComment        String?
+  ratedAt              DateTime? @db.Timestamptz(3)
+  /// Chips chosen with the rating, e.g. ["On time", "Spotless kitchen"]
+  ratingTags           String[]  @default([])
+  /// Optional tip added with the rating (charged to the saved card; paid out via payroll)
+  tipCents             Int       @default(0)
+  invoiceId            String?   @db.Uuid
+  /// Online booking: client-generated idempotency key (double-clicks return the same job)
+  bookingKey           String?   @unique
+  // ── Scheduling (Phase 11) ──
+  /// Draft time change on the dispatch board; staff and client see the published window until "Publish changes"
+  pendingWindowStart   DateTime? @db.Timestamptz(3)
+  pendingWindowEnd     DateTime? @db.Timestamptz(3)
+  pendingMinutes       Int?
+  /// Edited as "this visit only": plan-wide edits leave it alone
+  planException        Boolean   @default(false)
+  /// Posted as an open shift that eligible cleaners can claim in the staff app
+  openShift            Boolean   @default(false)
+  openShiftPostedAt    DateTime? @db.Timestamptz(3)
+  /// Late check-in watcher already alerted the office for this visit
+  lateAlertedAt        DateTime? @db.Timestamptz(3)
+  /// Checked out without every required photo: the reason given
+  photoSkipReason      String?
+  /// Online booking: Stripe SetupIntent that saves the card on file; CONFIRMED once it succeeds
+  stripeSetupIntentId  String?   @unique
+  createdAt            DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime  @updatedAt @db.Timestamptz(3)
+  createdById          String?   @db.Uuid
+  deletedAt            DateTime? @db.Timestamptz(3)
+
+  client            Client               @relation(fields: [clientId], references: [id], onDelete: Restrict)
+  property          Property             @relation(fields: [propertyId], references: [id], onDelete: Restrict)
+  service           Service              @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  plan              RecurringPlan?       @relation(fields: [planId], references: [id], onDelete: SetNull)
+  quote             Quote?               @relation(fields: [quoteId], references: [id], onDelete: SetNull)
+  team              Team?                @relation(fields: [teamId], references: [id], onDelete: SetNull)
+  promo             Promo?               @relation(fields: [promoId], references: [id], onDelete: SetNull)
+  giftCard          GiftCard?            @relation(fields: [giftCardId], references: [id], onDelete: SetNull)
+  recleanOf         Job?                 @relation("Reclean", fields: [recleanOfId], references: [id], onDelete: SetNull)
+  recleans          Job[]                @relation("Reclean")
+  checklistTemplate ChecklistTemplate?   @relation(fields: [checklistTemplateId], references: [id], onDelete: SetNull)
+  invoice           Invoice?             @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  addOns            JobAddOn[]
+  assignments       Assignment[]
+  checklistResults  JobChecklistResult[]
+  photos            JobPhoto[]
+  inspections       Inspection[]
+  timeEntries       TimeEntry[]
+  invoiceLines      InvoiceLine[]
+  tickets           Ticket[]             @relation("TicketJob")
+  recleanTickets    Ticket[]             @relation("TicketRecleanJob")
+  incidents         Incident[]
+  stockMovements    StockMovement[]
+  tasks             Task[]
+  review            Review?
+  payments          Payment[]
+  statusEvents      JobStatusEvent[]
+  attachments       JobAttachment[]
+  shiftClaims       OpenShiftClaim[]
+
+  @@index([serviceDate, status])
+  @@index([clientId, serviceDate])
+  @@index([propertyId])
+  @@index([planId, serviceDate])
+  @@index([status, windowStart])
+  @@index([pendingWindowStart]) // dispatch drafts: loadJobs OR branch
+}
+
+model JobAddOn {
+  id           String   @id @default(uuid()) @db.Uuid
+  jobId        String   @db.Uuid
+  addOnId      String   @db.Uuid
+  quantity     Int      @default(1)
+  priceCents   Int // snapshot at booking time
+  extraMinutes Int      @default(0)
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+
+  job   Job   @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  addOn AddOn @relation(fields: [addOnId], references: [id], onDelete: Restrict)
+
+  @@unique([jobId, addOnId])
+}
+
+/// Staff on a job. One row per cleaner; the job's "assignee" index lives here.
+model Assignment {
+  id             String           @id @default(uuid()) @db.Uuid
+  jobId          String           @db.Uuid
+  staffId        String           @db.Uuid
+  role           AssignmentRole   @default(CLEANER)
+  status         AssignmentStatus @default(ASSIGNED)
+  payRuleId      String?          @db.Uuid
+  acknowledgedAt DateTime?        @db.Timestamptz(3)
+  /// Unpublished dispatch change: ADD = new assignment not yet sent, REMOVE = published one to be removed
+  draft          AssignmentDraft?
+  /// Assigned despite conflicts: the office's reason (also in the audit log)
+  overrideReason String?
+  publishedAt    DateTime?        @db.Timestamptz(3)
+  createdAt      DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime         @updatedAt @db.Timestamptz(3)
+  createdById    String?          @db.Uuid
+
+  job     Job      @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  staff   Staff    @relation(fields: [staffId], references: [id], onDelete: Restrict)
+  payRule PayRule? @relation(fields: [payRuleId], references: [id], onDelete: SetNull)
+
+  @@unique([jobId, staffId])
+  @@index([staffId, jobId])
+}
+
+/// A 1–4 person crew. Plans default to a team; jobs copy it into Assignments.
+model Team {
+  id          String    @id @default(uuid()) @db.Uuid
+  name        String    @unique // "Team A"
+  color       String?
+  /// Split of team pay, e.g. equal or lead bonus — interpreted by payroll service.
+  paySplit    Json?
+  active      Boolean   @default(true)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+  createdById String?   @db.Uuid
+  deletedAt   DateTime? @db.Timestamptz(3)
+
+  members TeamMember[]
+  plans   RecurringPlan[]
+  jobs    Job[]
+}
+
+model TeamMember {
+  teamId   String   @db.Uuid
+  staffId  String   @db.Uuid
+  isLead   Boolean  @default(false)
+  joinedAt DateTime @default(now()) @db.Timestamptz(3)
+
+  team  Team  @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  staff Staff @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@id([teamId, staffId])
+  @@index([staffId])
+}
+
+enum AssignmentDraft {
+  ADD
+  REMOVE
+}
+
+enum ShiftClaimStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  WITHDRAWN
+}
+
+/// Every lifecycle transition (and creation) of a job — the job's status timeline.
+model JobStatusEvent {
+  id         String     @id @default(uuid()) @db.Uuid
+  jobId      String     @db.Uuid
+  fromStatus JobStatus?
+  toStatus   JobStatus
+  actorId    String?    @db.Uuid
+  /// "user" | "system" | "worker" | "webhook" | "client" | "staff"
+  actorType  String
+  reason     String?
+  metadata   Json?
+  at         DateTime   @default(now()) @db.Timestamptz(3)
+
+  job Job @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId, at])
+}
+
+/// Office attachments on a job (photos of damage, floor plans, signed work orders).
+model JobAttachment {
+  id           String    @id @default(uuid()) @db.Uuid
+  jobId        String    @db.Uuid
+  name         String
+  storageKey   String
+  contentType  String
+  sizeBytes    Int
+  uploadedById String?   @db.Uuid
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+  deletedAt    DateTime? @db.Timestamptz(3)
+
+  job Job @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  @@index([jobId])
+}
+
+/// A cleaner claiming an open shift (first come; office approval optional, Setting "scheduling").
+model OpenShiftClaim {
+  id          String           @id @default(uuid()) @db.Uuid
+  jobId       String           @db.Uuid
+  staffId     String           @db.Uuid
+  status      ShiftClaimStatus @default(PENDING)
+  decidedById String?          @db.Uuid
+  decidedAt   DateTime?        @db.Timestamptz(3)
+  createdAt   DateTime         @default(now()) @db.Timestamptz(3)
+
+  job   Job   @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  staff Staff @relation(fields: [staffId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, staffId])
+  @@index([status])
+}
