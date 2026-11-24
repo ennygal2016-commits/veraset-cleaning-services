@@ -94,7 +94,7 @@ export async function payPageData(token: string) {
     },
     billedTo: inv.client.companyName ?? inv.client.displayName,
     company: {
-      name: company.name ?? "Brightnest Cleaning",
+      name: company.name ?? "Veraset Cleaning Services",
       phone: company.phone ?? null,
       email: company.email ?? null,
     },

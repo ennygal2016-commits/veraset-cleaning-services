@@ -167,7 +167,7 @@ export function RatingForm({ jobId, canTip }: { jobId: string; canTip: boolean }
             className="mt-1 size-5 accent-green"
           />
           <span>
-            Brightnest may publish my comment on its website with my first name and last initial.
+            Veraset may publish my comment on its website with my first name and last initial.
           </span>
         </label>
       )}

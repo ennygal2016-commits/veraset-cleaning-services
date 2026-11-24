@@ -213,7 +213,7 @@ async function pushInvoice(id: string, rec: SyncRecord, m: QboMapping): Promise<
     CustomerRef: { value: customer },
     GlobalTaxCalculation: "TaxExcluded",
     Line,
-    PrivateNote: `Brightnest ${inv.number}`,
+    PrivateNote: `Veraset ${inv.number}`,
   });
 }
 
@@ -233,7 +233,7 @@ async function pushPayment(id: string, rec: SyncRecord, m: QboMapping): Promise<
     TxnDate: ymdOf(p.receivedAt ?? p.createdAt),
     PaymentRefNum: (p.reference ?? p.processorId ?? p.method).slice(0, 21),
     DepositToAccountRef: m.depositAccountId ? { value: m.depositAccountId } : undefined,
-    PrivateNote: `Brightnest ${p.method}${p.processorId ? ` ${p.processorId}` : ""}`,
+    PrivateNote: `Veraset ${p.method}${p.processorId ? ` ${p.processorId}` : ""}`,
     Line: [{ Amount: dollars(p.amountCents), LinkedTxn: [{ TxnId: invoice, TxnType: "Invoice" }] }],
   });
   return { externalId: r.Payment.Id, syncToken: r.Payment.SyncToken };

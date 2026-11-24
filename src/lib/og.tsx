@@ -67,7 +67,7 @@ export function ogCard({ eyebrow, title }: { eyebrow: string; title: string }) {
               <circle cx="19" cy="19" r="2.2" />
             </svg>
           </div>
-          <div style={{ fontSize: 40, fontWeight: 700 }}>Brightnest</div>
+          <div style={{ fontSize: 40, fontWeight: 700 }}>Veraset</div>
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 20, maxWidth: 820 }}>
           <div

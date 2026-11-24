@@ -194,7 +194,7 @@ export async function seedContent(db: PrismaClient, services: Record<string, str
       status: "PUBLISHED",
       publishedAt: new Date(),
       blocks: HOME_DEFAULTS as Prisma.InputJsonValue,
-      seoTitle: "House & Office Cleaning in Sudbury & Area | Brightnest",
+      seoTitle: "House & Office Cleaning in Sudbury & Area | Veraset",
       seoDescription:
         "Regular, deep and office cleaning by vetted, insured local cleaners across Sudbury and surrounding communities. See your price instantly and book online.",
     },
@@ -228,7 +228,7 @@ export async function seedContent(db: PrismaClient, services: Record<string, str
       },
       {
         key: "notifications.officeEmail",
-        value: { email: "office@brightnest.test" },
+        value: { email: "verasetcleaningservices@gmail.com" },
         description: "Where website leads and applications are emailed",
       },
     ],

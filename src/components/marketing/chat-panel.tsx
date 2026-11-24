@@ -194,7 +194,7 @@ export function ChatPanel({ onClose }: { onClose: () => void }) {
                     : "max-w-[85%] self-start rounded-2xl bg-neutral-tint px-3 py-2 text-[15px] text-ink"
                 }
               >
-                <span className="sr-only">{m.from === "you" ? "You" : "Brightnest"}: </span>
+                <span className="sr-only">{m.from === "you" ? "You" : "Veraset"}: </span>
                 {m.body}
               </li>
             ))}

@@ -3,12 +3,13 @@
  * Moves to the Settings table in Phase 20; placeholders marked [—] are open questions in the PRD.
  */
 export const site = {
-  name: "Brightnest",
-  legalName: "Brightnest Cleaning",
+  name: "Veraset",
+  legalName: "Veraset Cleaning Services",
   tagline:
     "Residential and commercial cleaning across Greater Sudbury and surrounding communities.",
   phone: { display: "(249) 979-3031", href: "tel:+12499793031" },
-  email: "hello@[yourdomain].ca", // TODO: domain is an open question (PRD §12)
+  email: "verasetcleaningservices@gmail.com",
+  address: { city: "Sudbury", province: "ON", postalCode: "P3B 2Z3" },
   hours: "Mon–Sat, 8 am – 7 pm",
   hstNumber: "[—]",
   trustBadges: ["Insured", "Bonded", "Police-checked"],

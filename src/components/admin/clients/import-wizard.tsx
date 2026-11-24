@@ -172,7 +172,7 @@ export function ImportWizard() {
               <thead className="text-xs tracking-[0.06em] text-ink-muted uppercase">
                 <tr>
                   <th scope="col" className="py-2">
-                    Brightnest field
+                    Veraset field
                   </th>
                   <th scope="col">CSV column</th>
                   <th scope="col">Sample (first row)</th>

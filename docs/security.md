@@ -1,4 +1,4 @@
-# Brightnest — security, privacy and compliance controls
+# Veraset Cleaning Services (Brightnest platform) — security, privacy and compliance controls
 
 This is the register of security and privacy controls: what each control does, where it is
 implemented, and how it is verified. It is kept current with the code. If you change a control,

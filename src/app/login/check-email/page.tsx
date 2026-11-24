@@ -19,7 +19,7 @@ export default async function CheckEmailPage({
       description={
         <p>
           If {email ? <strong className="font-semibold text-ink">{email}</strong> : "that address"}{" "}
-          has a Brightnest account, we&apos;ve sent a sign-in link. It works once and expires in 15
+          has a Veraset account, we&apos;ve sent a sign-in link. It works once and expires in 15
           minutes.
         </p>
       }

@@ -121,10 +121,10 @@ async function sendInvite(
   const esc = (s: string) => s.replace(/[<>&"]/g, "");
   await sendEmail({
     to: user.email,
-    subject: "You're invited to Brightnest",
+    subject: "You're invited to Veraset",
     tag: "user-invite",
-    text: `Hi ${first},\n\n${inviter} invited you to the Brightnest back office. Set your password here (the link works for 7 days):\n${link}\n\nIf you weren't expecting this, you can ignore this email.`,
-    html: `<p style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6">Hi ${esc(first)},<br><br>${esc(inviter)} invited you to the Brightnest back office.<br><br><a href="${link}" style="display:inline-block;background:#0E7C66;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:600">Set your password</a><br><br>The link works for 7 days. If you weren't expecting this, you can ignore this email.</p>`,
+    text: `Hi ${first},\n\n${inviter} invited you to the Veraset back office. Set your password here (the link works for 7 days):\n${link}\n\nIf you weren't expecting this, you can ignore this email.`,
+    html: `<p style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6">Hi ${esc(first)},<br><br>${esc(inviter)} invited you to the Veraset back office.<br><br><a href="${link}" style="display:inline-block;background:#0E7C66;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:600">Set your password</a><br><br>The link works for 7 days. If you weren't expecting this, you can ignore this email.</p>`,
   });
 }
 

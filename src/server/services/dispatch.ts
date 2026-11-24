@@ -351,7 +351,7 @@ export async function publish(
   for (const c of clientMsgs) {
     await sendEmail({
       to: c.to,
-      subject: "Your Brightnest visit has a new arrival window",
+      subject: "Your Veraset visit has a new arrival window",
       tag: "visit-rescheduled",
       text: `Hi ${c.name},\n\nYour visit is now ${c.when}. Reply to this email if that doesn't work.`,
       html: `<p style="font-family:Arial,sans-serif;font-size:15px">Hi ${c.name.replace(/[<>&"]/g, "")},<br><br>Your visit is now <strong>${c.when}</strong>. Reply to this email if that doesn't work.</p>`,

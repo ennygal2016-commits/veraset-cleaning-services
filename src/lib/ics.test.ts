@@ -7,7 +7,7 @@ describe("ics", () => {
     uid: "job-1@brightnest",
     start: new Date("2026-11-18T13:00:00Z"),
     end: new Date("2026-11-18T15:00:00Z"),
-    summary: "Brightnest: Regular clean",
+    summary: "Veraset: Regular clean",
     description: "Arrival window 8:00–10:00 am; team of 2",
     location: "12 Main St, Toronto, ON M4M 1A1",
     rrule: "FREQ=WEEKLY;INTERVAL=2;BYDAY=WE",

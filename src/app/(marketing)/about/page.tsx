@@ -6,7 +6,7 @@ export const revalidate = 3600;
 
 export const generateMetadata = () =>
   cmsMetadata("about", "/about", {
-    title: "About Brightnest Cleaning",
+    title: "About Veraset Cleaning Services",
     description: "Vetted local cleaning teams across Sudbury and surrounding communities.",
   });
 

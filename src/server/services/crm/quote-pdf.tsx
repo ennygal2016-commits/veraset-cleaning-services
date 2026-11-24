@@ -121,12 +121,12 @@ function QuoteDocument({ q, company }: { q: PdfQuote; company: Company }) {
       ? `${q.lead.addressLine1}, ${q.lead.city ?? ""} ${q.lead.postalCode ?? ""}`
       : null;
   return (
-    <Document title={`Quote ${quoteLabel(q)}`} author={company.name ?? "Brightnest"}>
+    <Document title={`Quote ${quoteLabel(q)}`} author={company.name ?? "Veraset"}>
       <Page size="LETTER" style={s.page}>
         <View style={s.band} fixed />
         <View style={s.row}>
           <View>
-            <Text style={s.brand}>{company.name ?? "Brightnest Cleaning"}</Text>
+            <Text style={s.brand}>{company.name ?? "Veraset Cleaning Services"}</Text>
             <Text style={s.muted}>
               {[company.phone, company.email].filter(Boolean).join("  ·  ")}
             </Text>
@@ -211,8 +211,8 @@ function QuoteDocument({ q, company }: { q: PdfQuote; company: Company }) {
             <Text>{`Accepted and e-signed by ${q.signatureName} on ${day(q.signedAt)} (IP ${q.signatureIp ?? "n/a"}).`}</Text>
           ) : (
             <Text style={s.muted}>
-              Accept and e-sign online in your Brightnest account (Quotes). Optional items can be
-              added when you sign.
+              Accept and e-sign online in your Veraset account (Quotes). Optional items can be added
+              when you sign.
             </Text>
           )}
         </View>
@@ -220,7 +220,7 @@ function QuoteDocument({ q, company }: { q: PdfQuote; company: Company }) {
           style={s.footer}
           fixed
           render={({ pageNumber, totalPages }) =>
-            `${company.name ?? "Brightnest Cleaning"} · ${quoteLabel(q)} · page ${pageNumber} of ${totalPages}`
+            `${company.name ?? "Veraset Cleaning Services"} · ${quoteLabel(q)} · page ${pageNumber} of ${totalPages}`
           }
         />
       </Page>

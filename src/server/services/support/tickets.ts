@@ -290,8 +290,8 @@ export async function replyToTicket(
         replyTo: env.SUPPORT_EMAIL,
         subject: `Re: ${ticketRef(r.t.number)} ${r.t.subject}`,
         tag: "support-reply",
-        text: `${body}\n\n—\n${user.name ?? "Brightnest support"}\nReply to this email or see the conversation: ${link}`,
-        html: `<p>${esc(body).replace(/\n/g, "<br>")}</p><p style="color:#5B6E7A">— ${esc(user.name ?? "Brightnest support")}<br>Reply to this email or <a href="${link}">see the conversation</a>.</p>`,
+        text: `${body}\n\n—\n${user.name ?? "Veraset support"}\nReply to this email or see the conversation: ${link}`,
+        html: `<p>${esc(body).replace(/\n/g, "<br>")}</p><p style="color:#5B6E7A">— ${esc(user.name ?? "Veraset support")}<br>Reply to this email or <a href="${link}">see the conversation</a>.</p>`,
       });
       toAddress = r.email;
     }

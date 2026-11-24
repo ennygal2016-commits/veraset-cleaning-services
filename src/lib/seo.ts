@@ -52,8 +52,9 @@ export function localBusinessJsonLd(opts: {
     priceRange: "$$",
     address: {
       "@type": "PostalAddress",
-      addressLocality: "Sudbury",
-      addressRegion: "ON",
+      addressLocality: site.address.city,
+      addressRegion: site.address.province,
+      postalCode: site.address.postalCode,
       addressCountry: "CA",
     },
     areaServed: opts.areaServed.map((name) => ({ "@type": "City", name })),

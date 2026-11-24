@@ -366,14 +366,14 @@ export async function contactClient(
     await sendSms({
       to: clientPhone,
       tag: "staff-relay",
-      body: `Brightnest (${firstName(a.staff)}, your cleaner): ${d.data.body}`,
+      body: `Veraset (${firstName(a.staff)}, your cleaner): ${d.data.body}`,
     });
-    return { ok: true, message: "Message sent from the Brightnest number." };
+    return { ok: true, message: "Message sent from the Veraset number." };
   }
   const staffPhone = a.staff.phone ? toE164(a.staff.phone) : null;
   if (!staffPhone)
     return { ok: false, error: "Add your phone number in your profile to place calls." };
-  const twiml = `<Response><Say>Connecting you to your Brightnest client.</Say><Dial callerId="${env.TWILIO_FROM_NUMBER ?? ""}" timeLimit="900">${clientPhone}</Dial></Response>`;
+  const twiml = `<Response><Say>Connecting you to your Veraset client.</Say><Dial callerId="${env.TWILIO_FROM_NUMBER ?? ""}" timeLimit="900">${clientPhone}</Dial></Response>`;
   if (env.TWILIO_ACCOUNT_SID && env.TWILIO_AUTH_TOKEN && env.TWILIO_FROM_NUMBER) {
     const res = await fetch(
       `https://api.twilio.com/2010-04-01/Accounts/${env.TWILIO_ACCOUNT_SID}/Calls.json`,

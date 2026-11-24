@@ -179,7 +179,7 @@ export async function sendPurchaseOrder(
     await sendEmail({
       to: po.supplier.email,
       replyTo: company.email,
-      subject: `Purchase order ${po.number} from ${company.name ?? "Brightnest"}`,
+      subject: `Purchase order ${po.number} from ${company.name ?? "Veraset"}`,
       tag: "purchase-order",
       text: [
         `Hello${po.supplier.contactName ? ` ${po.supplier.contactName}` : ""},`,
@@ -192,7 +192,7 @@ export async function sendPurchaseOrder(
         po.expectedOn ? `Needed by: ${po.expectedOn.toISOString().slice(0, 10)}` : "",
         po.notes ?? "",
         "",
-        company.name ?? "Brightnest",
+        company.name ?? "Veraset",
         company.phone ?? "",
       ]
         .filter((x) => x !== undefined)

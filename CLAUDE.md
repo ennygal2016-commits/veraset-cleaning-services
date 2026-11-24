@@ -2,7 +2,7 @@
 
 ## What we are building
 
-A website + operations platform for a residential and commercial cleaning company in Greater Sudbury, Ontario (Sudbury, Valley East, Lively, Chelmsford, Garson and surrounding communities). Business phone (249) 979-3031 (src/lib/site.ts + Setting company.profile). Time zone stays America/Toronto (Sudbury is Eastern time).
+A website + operations platform for a residential and commercial cleaning company in Greater Sudbury, Ontario (Sudbury, Valley East, Lively, Chelmsford, Garson and surrounding communities). Business name Veraset Cleaning Services (short brand "Veraset"; code/package still "brightnest"), email verasetcleaningservices@gmail.com, Sudbury ON P3B 2Z3. Business phone (249) 979-3031 (src/lib/site.ts + Setting company.profile). Time zone stays America/Toronto (Sudbury is Eastern time).
 Four surfaces in ONE Next.js app:
 
 1. Public marketing site with instant pricing and online booking (/, /cleaning-services/_, /service-areas/_, /book, etc.)

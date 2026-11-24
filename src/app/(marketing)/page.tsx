@@ -31,13 +31,13 @@ export async function generateMetadata(): Promise<Metadata> {
   const { page } = await getHomeContent();
   return {
     ...pageMetadata({
-      title: page?.seoTitle ?? "House & Office Cleaning in Sudbury & Area | Brightnest",
+      title: page?.seoTitle ?? "House & Office Cleaning in Sudbury & Area | Veraset",
       description:
         page?.seoDescription ??
         "Regular, deep and office cleaning across Sudbury and surrounding communities.",
       path: "/",
     }),
-    title: { absolute: page?.seoTitle ?? "Brightnest Cleaning — Sudbury & Area" },
+    title: { absolute: page?.seoTitle ?? "Veraset Cleaning Services — Sudbury & Area" },
   };
 }
 

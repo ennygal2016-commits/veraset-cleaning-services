@@ -77,7 +77,7 @@ export default async function CompanySettingsPage() {
               label: "Logo",
               kind: "select",
               options: [
-                { value: "", label: "Built-in Brightnest logo" },
+                { value: "", label: "Built-in Veraset logo" },
                 ...logos.map((l) => ({ value: l.id, label: l.alt || l.filename })),
               ],
               hint: "Upload images in Marketing → Media",

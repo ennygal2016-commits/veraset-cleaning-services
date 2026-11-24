@@ -97,7 +97,7 @@ export const HOME_DEFAULTS: HomeContent = {
     ],
   },
   whyUs: {
-    eyebrow: "Why Brightnest",
+    eyebrow: "Why Veraset",
     title: "Cleaning you don't have to manage.",
     text: "Clear details up front, the same trusted team each visit, and an account where you can change anything in seconds.",
     cta: "Get my instant price",

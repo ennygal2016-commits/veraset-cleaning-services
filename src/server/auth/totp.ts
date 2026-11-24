@@ -7,7 +7,7 @@ import { createHash, randomInt } from "node:crypto";
 import { generate, generateSecret, generateURI, verify } from "otplib";
 import QRCode from "qrcode";
 
-export const TOTP_ISSUER = "Brightnest";
+export const TOTP_ISSUER = "Veraset";
 const PERIOD = 30;
 /** Accept the previous/next code too, to absorb phone clock drift (±30 s). */
 const TOLERANCE_SECONDS = 30;

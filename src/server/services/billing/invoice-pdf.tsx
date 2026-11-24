@@ -185,13 +185,13 @@ function InvoiceDocument({ invoice, company }: { invoice: PdfInvoice; company: C
           ? { text: "OVERDUE", bg: BRAND.coral }
           : null;
   return (
-    <Document title={`Invoice ${invoice.number}`} author={company.name ?? "Brightnest"}>
+    <Document title={`Invoice ${invoice.number}`} author={company.name ?? "Veraset"}>
       <Page size="LETTER" style={s.page}>
         <View style={s.row}>
           <View>
             <View style={s.brandRow}>
               <Mark />
-              <Text style={s.brand}>{company.name ?? "Brightnest Cleaning"}</Text>
+              <Text style={s.brand}>{company.name ?? "Veraset Cleaning Services"}</Text>
             </View>
             {company.addressLine && <Text style={s.muted}>{company.addressLine}</Text>}
             <Text style={s.muted}>
@@ -297,7 +297,7 @@ function InvoiceDocument({ invoice, company }: { invoice: PdfInvoice; company: C
         </View>
         {invoice.notes && <Text style={{ marginTop: 24 }}>{invoice.notes}</Text>}
         <Text style={s.footer} fixed>
-          {`Thank you for choosing ${company.name ?? "Brightnest"}. Pay online with the link in your email or in your account. Interac e-Transfer: ${company.email ?? "see your account"}. Questions: ${company.phone ?? ""}`}
+          {`Thank you for choosing ${company.name ?? "Veraset"}. Pay online with the link in your email or in your account. Interac e-Transfer: ${company.email ?? "see your account"}. Questions: ${company.phone ?? ""}`}
         </Text>
       </Page>
     </Document>

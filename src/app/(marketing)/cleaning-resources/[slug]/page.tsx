@@ -43,7 +43,7 @@ export default async function PostPage({ params }: Props) {
           title: post.title,
           description: post.excerpt ?? post.title,
           path,
-          author: post.author ?? "Brightnest team",
+          author: post.author ?? "Veraset team",
           published: post.publishedAt,
           modified: post.updatedAt,
         })}
@@ -61,7 +61,7 @@ export default async function PostPage({ params }: Props) {
             {post.title}
           </h1>
           <p className="text-[15px] text-ink-2">
-            By <span className="font-semibold text-ink">{post.author ?? "Brightnest team"}</span> ·{" "}
+            By <span className="font-semibold text-ink">{post.author ?? "Veraset team"}</span> ·{" "}
             <time dateTime={post.publishedAt}>
               {formatToronto(post.publishedAt, "MMMM d, yyyy")}
             </time>{" "}

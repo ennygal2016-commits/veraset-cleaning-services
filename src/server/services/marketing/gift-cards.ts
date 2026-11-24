@@ -253,7 +253,7 @@ export async function issueGiftCard(
       initialCents: input.amountCents,
       balanceCents: input.amountCents,
       status: "ACTIVE",
-      purchaserName: "Brightnest",
+      purchaserName: "Veraset",
       recipientName: input.recipientName.trim() || null,
       recipientEmail: input.recipientEmail.toLowerCase(),
       message: input.message?.trim() || null,

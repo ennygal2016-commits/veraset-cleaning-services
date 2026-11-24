@@ -186,7 +186,7 @@ export async function bookWalkthrough(
     if (d.emailLead && lead.email) {
       await sendEmail({
         to: lead.email,
-        subject: `Your Brightnest walkthrough: ${slot}`,
+        subject: `Your Veraset walkthrough: ${slot}`,
         text: `Hi ${lead.firstName}, we'll visit ${d.address} on ${slot} to see the space and prepare your quote. It takes about ${d.durationMinutes} minutes. Reply to this email to change the time.`,
         html: `<p style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6">Hi ${lead.firstName.replace(/[<>&"]/g, "")}, we'll visit <strong>${d.address.replace(/[<>&"]/g, "")}</strong> on <strong>${slot}</strong> to see the space and prepare your quote. It takes about ${d.durationMinutes} minutes. Reply to this email to change the time.</p>`,
         tag: "walkthrough-client",

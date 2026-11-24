@@ -10,7 +10,7 @@ import { db } from "@/server/db";
 import { requirePortal } from "@/server/services/portal/scope";
 
 export const metadata: Metadata = {
-  title: { default: "My account", template: "%s | Brightnest" },
+  title: { default: "My account", template: "%s | Veraset" },
   robots: { index: false },
 };
 export const dynamic = "force-dynamic";

@@ -23,7 +23,7 @@ export function cardlessBookingAllowed(): boolean {
 export function stripe(): Stripe {
   if (!env.STRIPE_SECRET_KEY) throw new Error("STRIPE_SECRET_KEY is not set");
   client ??= new Stripe(env.STRIPE_SECRET_KEY, {
-    appInfo: { name: "Brightnest" },
+    appInfo: { name: "Veraset" },
     maxNetworkRetries: 2,
     timeout: 20_000,
   });

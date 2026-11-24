@@ -3,7 +3,7 @@ import { getServiceDetail, listServices } from "@/server/services/content/catalo
 
 export const size = OG_SIZE;
 export const contentType = "image/png";
-export const alt = "Brightnest cleaning service";
+export const alt = "Veraset cleaning service";
 export const revalidate = 3600;
 
 export async function generateStaticParams() {

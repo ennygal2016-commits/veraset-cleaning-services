@@ -302,7 +302,7 @@ export async function renderReportPdf(
   return renderToBuffer(
     <ReportDocument
       r={r}
-      company={opts.company ?? "Brightnest Cleaning"}
+      company={opts.company ?? "Veraset Cleaning Services"}
       generatedAt={generatedAt}
     />,
   );

@@ -70,9 +70,9 @@ function Statement({
   const contractor = row.staff.employmentType === "CONTRACTOR";
   const title = contractor ? "Contractor statement" : "Earnings summary";
   return (
-    <Document title={`${title} — ${row.name}`} author={company.name ?? "Brightnest"}>
+    <Document title={`${title} — ${row.name}`} author={company.name ?? "Veraset"}>
       <Page size="LETTER" style={s.page}>
-        <Text style={s.brand}>{company.name ?? "Brightnest Cleaning"}</Text>
+        <Text style={s.brand}>{company.name ?? "Veraset Cleaning Services"}</Text>
         <Text style={s.h1}>{title}</Text>
         <Text>
           {row.name}
@@ -117,7 +117,7 @@ function Statement({
         <Text
           style={s.footer}
           fixed
-        >{`${company.name ?? "Brightnest Cleaning"}${company.hstNumber ? ` · HST ${company.hstNumber}` : ""}`}</Text>
+        >{`${company.name ?? "Veraset Cleaning Services"}${company.hstNumber ? ` · HST ${company.hstNumber}` : ""}`}</Text>
       </Page>
     </Document>
   );

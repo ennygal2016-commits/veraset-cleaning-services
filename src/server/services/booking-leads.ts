@@ -23,7 +23,7 @@ const utm = (a: Attribution) => ({
   referrerUrl: a.referrer ?? null,
 });
 
-export const WAITLIST_WORDING = "Email me when Brightnest starts serving my area.";
+export const WAITLIST_WORDING = "Email me when Veraset starts serving my area.";
 
 export async function joinWaitlist(raw: unknown, ctx: Ctx) {
   const parsed = waitlistSchema.safeParse(raw);

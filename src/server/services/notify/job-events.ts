@@ -86,7 +86,7 @@ export async function notifyBookingConfirmed(jobId: string) {
       uid: `${j.id}@brightnest`,
       start: j.windowStart,
       end: new Date(j.windowStart.getTime() + Math.max(j.estimatedMinutes, 120) * 60_000),
-      summary: `Brightnest: ${j.service.name}`,
+      summary: `Veraset: ${j.service.name}`,
       description: `Arrival window ${vars.window}. Booking ${vars.number}. Manage: ${app("/account")}`,
       location: vars.address,
       url: app("/account"),

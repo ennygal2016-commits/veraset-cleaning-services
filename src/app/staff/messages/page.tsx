@@ -81,7 +81,7 @@ export default async function StaffMessages() {
         </ol>
         <MessageComposer send={sendToOfficeAction} />
         <p className="text-xs text-ink-muted">
-          To reach a client, use Call or Text on the visit screen — it goes through the Brightnest
+          To reach a client, use Call or Text on the visit screen — it goes through the Veraset
           number.
         </p>
       </section>

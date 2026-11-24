@@ -31,9 +31,9 @@ export type EventDef = {
 };
 
 const company = {
-  name: "Brightnest Cleaning",
+  name: "Veraset Cleaning Services",
   phone: "(249) 979-3031",
-  email: "hello@brightnest.ca",
+  email: "verasetcleaningservices@gmail.com",
 };
 const recipient = { firstName: "Priya" };
 const job = {

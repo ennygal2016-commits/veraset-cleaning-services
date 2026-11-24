@@ -25,7 +25,7 @@ describe("TOTP", () => {
   it("builds an otpauth URI with issuer and account", () => {
     const uri = totpUri(secret, "owner@brightnest.test");
     expect(uri).toMatch(/^otpauth:\/\/totp\//);
-    expect(uri).toContain("issuer=Brightnest");
+    expect(uri).toContain("issuer=Veraset");
     expect(decodeURIComponent(uri)).toContain("owner@brightnest.test");
   });
 

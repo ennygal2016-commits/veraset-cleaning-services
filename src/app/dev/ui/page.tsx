@@ -52,7 +52,7 @@ export default function UiKitPage() {
       <main id="main" className="container-marketing flex flex-col gap-20 py-12">
         <div className="flex flex-col gap-2">
           <p className="eyebrow text-green">Design system</p>
-          <h1 className="font-display text-5xl font-bold">Brightnest UI kit</h1>
+          <h1 className="font-display text-5xl font-bold">Veraset UI kit</h1>
           <p className="max-w-2xl text-lg text-ink-2">
             Tokens, primitives, domain components and layout shells. Development only.
           </p>

@@ -342,7 +342,7 @@ async function award(
     await send(
       out.ref.referredClientId,
       out.ref.refereeRewardCents,
-      "Welcome to Brightnest! Thanks for joining through a friend's referral.",
+      "Welcome to Veraset! Thanks for joining through a friend's referral.",
     );
   return true;
 }

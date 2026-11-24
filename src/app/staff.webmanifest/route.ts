@@ -9,8 +9,8 @@ export const dynamic = "force-static";
 export function GET() {
   const manifest = {
     id: "/staff",
-    name: "Brightnest Staff",
-    short_name: "Brightnest",
+    name: "Veraset Staff",
+    short_name: "Veraset",
     description: "Today's visits, checklists, photos, hours and pay.",
     start_url: "/staff",
     scope: "/staff",

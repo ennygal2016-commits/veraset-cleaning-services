@@ -19,7 +19,7 @@ const bricolage = Bricolage_Grotesque({
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"),
-  title: { default: "Brightnest Cleaning — Sudbury & Area", template: "%s | Brightnest" },
+  title: { default: "Veraset Cleaning Services — Sudbury & Area", template: "%s | Veraset" },
   description: "Residential and commercial cleaning across Sudbury and surrounding communities.",
 };
 

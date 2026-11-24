@@ -9,7 +9,7 @@ import { toShellUser } from "@/server/auth/shell-user";
 import { shellCounts } from "@/server/services/admin-shell";
 
 export const metadata: Metadata = {
-  title: { default: "Admin", template: "%s | Brightnest admin" },
+  title: { default: "Admin", template: "%s | Veraset admin" },
   robots: { index: false },
 };
 export const dynamic = "force-dynamic";

@@ -94,7 +94,7 @@ export async function saveCampaign(actor: Actor, raw: CampaignInput) {
 
 /** CASL: sender's mailing address (env; defaults also when env validation is skipped). */
 const mailingAddress = () =>
-  env.BUSINESS_MAILING_ADDRESS || "Brightnest Cleaning, Sudbury, ON, Canada";
+  env.BUSINESS_MAILING_ADDRESS || "Veraset Cleaning Services, Sudbury, ON P3B 2Z3, Canada";
 
 const absolute = (url: string) => (url.startsWith("/") ? `${env.NEXT_PUBLIC_APP_URL}${url}` : url);
 

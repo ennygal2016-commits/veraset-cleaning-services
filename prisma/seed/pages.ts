@@ -24,7 +24,7 @@ const legalNote: Block = {
 export const PRIVACY_BLOCKS: Block[] = [
   legalNote,
   p(
-    "Brightnest Cleaning (\"we\") follows Canada's Personal Information Protection and Electronic Documents Act (PIPEDA) and Canada's Anti-Spam Legislation (CASL). This policy explains what we collect, why, where it is kept, and the choices you have.",
+    "Veraset Cleaning Services (\"we\") follows Canada's Personal Information Protection and Electronic Documents Act (PIPEDA) and Canada's Anti-Spam Legislation (CASL). This policy explains what we collect, why, where it is kept, and the choices you have.",
   ),
   h("Who is responsible"),
   p(
@@ -91,7 +91,7 @@ export const PAGES: Page[] = [
     title: "Pricing",
     seoTitle: "Cleaning Prices in Sudbury & Area",
     seoDescription:
-      "How Brightnest prices home and office cleaning: size, rooms, add-ons and frequency discounts. Get an instant price online.",
+      "How Veraset prices home and office cleaning: size, rooms, add-ons and frequency discounts. Get an instant price online.",
     blocks: [
       p(
         "Your price depends on the size of your home, the number of bedrooms and bathrooms, any add-ons and how often we visit. You see the exact total, including HST, before you book.",
@@ -120,7 +120,7 @@ export const PAGES: Page[] = [
     title: "How it works",
     seoTitle: "How Booking a Clean Works",
     seoDescription:
-      "Tell us about your space, pick a time and relax. How online booking, arrival windows and photo reports work at Brightnest.",
+      "Tell us about your space, pick a time and relax. How online booking, arrival windows and photo reports work at Veraset.",
     blocks: [
       h("1. Tell us about your space"),
       p("Enter your postal code, home details and any add-ons. Your price updates as you go."),
@@ -137,12 +137,12 @@ export const PAGES: Page[] = [
   {
     slug: "about",
     title: "About us",
-    seoTitle: "About Brightnest Cleaning",
+    seoTitle: "About Veraset Cleaning Services",
     seoDescription:
       "A Sudbury cleaning company built around vetted local teams, clear pricing and an account where you can manage everything.",
     blocks: [
       p(
-        "[Placeholder] Brightnest is a residential and commercial cleaning company serving Sudbury and surrounding communities. Replace this paragraph with your story.",
+        "[Placeholder] Veraset is a residential and commercial cleaning company serving Sudbury and surrounding communities. Replace this paragraph with your story.",
       ),
       h("Insured, bonded and background-checked"),
       p(
@@ -163,7 +163,7 @@ export const PAGES: Page[] = [
     slug: "reviews",
     title: "Reviews",
     seoTitle: "Customer Reviews",
-    seoDescription: "Reviews from verified Brightnest bookings and Google.",
+    seoDescription: "Reviews from verified Veraset bookings and Google.",
     blocks: [p("Every review here comes from a verified booking or our Google Business Profile.")],
   },
   {
@@ -179,7 +179,7 @@ export const PAGES: Page[] = [
     slug: "cleaning-resources",
     title: "Cleaning resources",
     seoTitle: "Cleaning Tips & Guides",
-    seoDescription: "Practical cleaning tips and guides from the Brightnest team.",
+    seoDescription: "Practical cleaning tips and guides from the Veraset team.",
     blocks: [p("Practical guides for keeping your home and workplace clean between visits.")],
   },
   {
@@ -187,7 +187,7 @@ export const PAGES: Page[] = [
     title: "Careers",
     seoTitle: "Cleaning Jobs in Sudbury & Area",
     seoDescription:
-      "Join Brightnest: steady hours, local routes, training and fair pay. Apply online.",
+      "Join Veraset: steady hours, local routes, training and fair pay. Apply online.",
     blocks: [
       p(
         "We hire reliable people who take pride in their work. Paid training, local routes close to home, and a team that has your back.",
@@ -247,14 +247,14 @@ export const PAGES: Page[] = [
     title: "Privacy policy",
     seoTitle: "Privacy Policy",
     seoDescription:
-      "How Brightnest collects, uses, stores and protects personal information under PIPEDA and CASL.",
+      "How Veraset collects, uses, stores and protects personal information under PIPEDA and CASL.",
     blocks: PRIVACY_BLOCKS,
   },
   {
     slug: "terms",
     title: "Terms of service",
     seoTitle: "Terms of Service",
-    seoDescription: "Terms for booking cleaning services with Brightnest.",
+    seoDescription: "Terms for booking cleaning services with Veraset.",
     blocks: [
       legalNote,
       h("Bookings"),
@@ -271,7 +271,7 @@ export const PAGES: Page[] = [
     slug: "accessibility",
     title: "Accessibility",
     seoTitle: "Accessibility Statement",
-    seoDescription: "Brightnest's commitment to accessibility under AODA and WCAG 2.1 AA.",
+    seoDescription: "Veraset's commitment to accessibility under AODA and WCAG 2.1 AA.",
     blocks: [
       p(
         "We aim to meet the Web Content Accessibility Guidelines (WCAG) 2.1 level AA and the Accessibility for Ontarians with Disabilities Act (AODA).",

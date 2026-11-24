@@ -151,11 +151,7 @@ async function main() {
     blogPosts: posts,
   };
 
-  console.log(
-    "\nSeeded Brightnest sample data in",
-    ((Date.now() - started) / 1000).toFixed(1),
-    "s",
-  );
+  console.log("\nSeeded Veraset sample data in", ((Date.now() - started) / 1000).toFixed(1), "s");
   console.table(counts);
   console.log("Jobs by status:", Object.fromEntries(statusCounts.map((s) => [s.status, s._count])));
   console.log("Invoices by status:", invoices);

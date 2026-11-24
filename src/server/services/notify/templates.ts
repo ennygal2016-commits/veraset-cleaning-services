@@ -42,5 +42,9 @@ export async function companyVars() {
     phone?: string;
     email?: string;
   };
-  return { name: v.name ?? "Brightnest Cleaning", phone: v.phone ?? "", email: v.email ?? "" };
+  return {
+    name: v.name ?? "Veraset Cleaning Services",
+    phone: v.phone ?? "",
+    email: v.email ?? "",
+  };
 }

@@ -263,7 +263,7 @@ export async function testIntegration(
       case "email": {
         const r = await sendEmail({
           to: me.email,
-          subject: "Brightnest test email",
+          subject: "Veraset test email",
           tag: "settings-test",
           text: "This is a test from Settings → Integrations. If you can read it, email delivery works.",
           html: '<p style="font-family:Arial,sans-serif">This is a test from Settings → Integrations. If you can read it, email delivery works.</p>',

@@ -294,7 +294,7 @@ export async function sendTestEvent(user: Actor, endpointId: string) {
         id: d.id,
         event: "test.ping",
         createdAt: new Date().toISOString(),
-        data: { message: "Hello from Brightnest" },
+        data: { message: "Hello from Veraset" },
       },
     },
   });

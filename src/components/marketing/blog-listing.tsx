@@ -22,7 +22,7 @@ export async function blogListingMetadata(category?: string, page = 1): Promise<
   const title = `${name ? `${name} — ` : ""}${cms?.seoTitle ?? "Cleaning Tips & Guides"}${page > 1 ? ` (page ${page})` : ""}`;
   return pageMetadata({
     title,
-    description: cms?.seoDescription ?? "Practical cleaning guides from the Brightnest team.",
+    description: cms?.seoDescription ?? "Practical cleaning guides from the Veraset team.",
     path: blogHref(category, page),
   });
 }

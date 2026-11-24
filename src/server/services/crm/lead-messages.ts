@@ -42,10 +42,10 @@ export async function leadTemplates(leadId: string, sender: { name?: string | nu
     },
     service: { name: lead.service?.name ?? "cleaning" },
     owner: {
-      name: sender.name ?? "The Brightnest team",
-      firstName: sender.name?.split(" ")[0] ?? "The Brightnest team",
+      name: sender.name ?? "The Veraset team",
+      firstName: sender.name?.split(" ")[0] ?? "The Veraset team",
     },
-    company: { name: c.name ?? "Brightnest Cleaning", phone: c.phone ?? "" },
+    company: { name: c.name ?? "Veraset Cleaning Services", phone: c.phone ?? "" },
     bookUrl: new URL("/book", env.NEXT_PUBLIC_APP_URL).toString(),
   };
   return rows.map((t) => ({

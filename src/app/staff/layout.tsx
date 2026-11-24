@@ -9,10 +9,10 @@ import { requirePermission } from "@/server/auth/current-user";
 import { unreadFromOffice } from "@/server/services/staff-app/messages";
 
 export const metadata: Metadata = {
-  title: { default: "Today", template: "%s | Brightnest staff" },
+  title: { default: "Today", template: "%s | Veraset staff" },
   robots: { index: false },
   manifest: "/staff.webmanifest",
-  appleWebApp: { capable: true, title: "Brightnest", statusBarStyle: "default" },
+  appleWebApp: { capable: true, title: "Veraset", statusBarStyle: "default" },
   icons: { apple: "/icons/staff/180" },
 };
 export const viewport: Viewport = { themeColor: BRAND.green, viewportFit: "cover" };

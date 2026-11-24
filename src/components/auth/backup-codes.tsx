@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 
 /** Shown once after enrolment / regeneration. Only hashes are stored, so this is the only chance. */
 export function BackupCodes({ codes }: { codes: string[] }) {
-  const text = `Brightnest backup codes — each works once\n\n${codes.join("\n")}\n`;
+  const text = `Veraset backup codes — each works once\n\n${codes.join("\n")}\n`;
   return (
     <div className="flex flex-col gap-4">
       <ol

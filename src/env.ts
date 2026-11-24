@@ -42,7 +42,10 @@ export const env = createEnv({
 
     // Email: "console" (dev: logs + .outbox/), "smtp" (Mailpit), "postmark" or "resend"
     EMAIL_PROVIDER: z.enum(["console", "smtp", "postmark", "resend"]).default("smtp"),
-    EMAIL_FROM: z.string().min(3).default("Brightnest <hello@brightnest.local>"),
+    EMAIL_FROM: z
+      .string()
+      .min(3)
+      .default("Veraset Cleaning Services <verasetcleaningservices@gmail.com>"),
     SMTP_HOST: z.string().default("localhost"),
     SMTP_PORT: z.coerce.number().int().default(1025),
     POSTMARK_SERVER_TOKEN: optional,
@@ -65,7 +68,7 @@ export const env = createEnv({
 
     // Web Push (staff app). Generate with: pnpm dlx web-push generate-vapid-keys
     VAPID_PRIVATE_KEY: optional,
-    VAPID_SUBJECT: z.string().default("mailto:office@brightnest.test"),
+    VAPID_SUBJECT: z.string().default("mailto:verasetcleaningservices@gmail.com"),
 
     // QuickBooks Online (OAuth 2.0 app from developer.intuit.com). Redirect URI = {APP_URL}/api/integrations/quickbooks/callback
     QBO_CLIENT_ID: optional,
@@ -87,7 +90,9 @@ export const env = createEnv({
     /** Shared secret in the Mailchimp/Brevo unsubscribe webhook URL (?secret=…) */
     MARKETING_WEBHOOK_SECRET: optional,
     /** CASL: the sender's mailing address in every campaign footer */
-    BUSINESS_MAILING_ADDRESS: z.string().default("Brightnest Cleaning, Sudbury, ON, Canada"),
+    BUSINESS_MAILING_ADDRESS: z
+      .string()
+      .default("Veraset Cleaning Services, Sudbury, ON P3B 2Z3, Canada"),
 
     // Maps, spam protection, monitoring
     GOOGLE_MAPS_SERVER_KEY: optional,

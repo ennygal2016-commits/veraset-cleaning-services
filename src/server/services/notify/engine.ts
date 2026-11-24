@@ -438,7 +438,9 @@ export async function deliver(
         ...(casl
           ? {
               unsubscribeUrl: casl.url,
-              footer: env.BUSINESS_MAILING_ADDRESS || "Brightnest Cleaning, Sudbury, ON, Canada",
+              footer:
+                env.BUSINESS_MAILING_ADDRESS ||
+                "Veraset Cleaning Services, Sudbury, ON P3B 2Z3, Canada",
             }
           : {}),
       });
@@ -459,7 +461,7 @@ export async function deliver(
       providerMessageId = r.sid;
     } else if (n.userId) {
       await sendPush(n.userId, {
-        title: n.subject ?? "Brightnest",
+        title: n.subject ?? "Veraset",
         body: n.body,
         url:
           p.href ??

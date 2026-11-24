@@ -90,9 +90,9 @@ function Record_({ obj }: { obj: Record<string, unknown> }) {
 function ExportDocument({ data }: { data: ClientDataExport }) {
   const sections = Object.entries(data).filter(([k]) => TITLES[k]);
   return (
-    <Document title={`Data export — client #${data.client.number}`} author="Brightnest">
+    <Document title={`Data export — client #${data.client.number}`} author="Veraset">
       <Page size="LETTER" style={s.page}>
-        <Text style={s.brand}>Brightnest Cleaning</Text>
+        <Text style={s.brand}>Veraset Cleaning Services</Text>
         <Text style={s.h1}>Personal information export</Text>
         <Text
           style={s.muted}

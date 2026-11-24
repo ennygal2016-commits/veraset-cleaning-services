@@ -450,10 +450,10 @@ export async function hire(user: Actor, staffId: string, ctx: Ctx = {}): Promise
   });
   await sendEmail({
     to: s.user.email,
-    subject: "Welcome to Brightnest!",
+    subject: "Welcome to Veraset!",
     tag: "staff-welcome",
-    text: `Hi ${s.firstName},\n\nWelcome to the team! We've created your Brightnest staff account (${s.user.email}). You'll get a separate email to set your password, then you can open the staff app at ${new URL("/staff", env.NEXT_PUBLIC_APP_URL)} on your phone.\n\nSee you soon!`,
-    html: `<p style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6">Hi ${s.firstName.replace(/[<>&"]/g, "")},<br><br>Welcome to the team! We've created your Brightnest staff account (${s.user.email}). You'll get a separate email to set your password, then you can open the staff app on your phone.<br><br>See you soon!</p>`,
+    text: `Hi ${s.firstName},\n\nWelcome to the team! We've created your Veraset staff account (${s.user.email}). You'll get a separate email to set your password, then you can open the staff app at ${new URL("/staff", env.NEXT_PUBLIC_APP_URL)} on your phone.\n\nSee you soon!`,
+    html: `<p style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6">Hi ${s.firstName.replace(/[<>&"]/g, "")},<br><br>Welcome to the team! We've created your Veraset staff account (${s.user.email}). You'll get a separate email to set your password, then you can open the staff app on your phone.<br><br>See you soon!</p>`,
   }).catch((e: Error) => console.error("[hire] welcome", e.message));
   await requestPasswordReset(
     s.user.email,

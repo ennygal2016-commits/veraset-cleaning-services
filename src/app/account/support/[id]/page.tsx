@@ -13,9 +13,9 @@ export const metadata = { title: "Request" };
 
 const AUTHOR: Record<string, string> = {
   CLIENT: "You",
-  OFFICE: "Brightnest office",
+  OFFICE: "Veraset office",
   STAFF: "Your team",
-  SYSTEM: "Brightnest",
+  SYSTEM: "Veraset",
 };
 
 export default async function TicketPage({ params }: { params: Promise<{ id: string }> }) {

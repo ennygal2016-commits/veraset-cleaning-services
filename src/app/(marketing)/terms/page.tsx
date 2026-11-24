@@ -5,7 +5,7 @@ export const revalidate = 3600;
 export const generateMetadata = () =>
   cmsMetadata("terms", "/terms", {
     title: "Terms of service",
-    description: "Terms for booking cleaning services with Brightnest.",
+    description: "Terms for booking cleaning services with Veraset.",
   });
 
 export default function TermsPage() {

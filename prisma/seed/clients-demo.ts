@@ -72,7 +72,7 @@ export async function seedClientsDemo(db: PrismaClient, ctx: { officeUserId: str
         status: "SENT",
         userId: contact?.userId ?? null,
         toAddress: priya.phone,
-        body: "Hi Priya, Maria's team is on the way and will arrive by 9:30. — Brightnest",
+        body: "Hi Priya, Maria's team is on the way and will arrive by 9:30. — Veraset",
         entityType: "Client",
         entityId: priya.id,
         sentAt: new Date(Date.now() - 2 * 86_400_000),

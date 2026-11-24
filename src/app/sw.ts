@@ -67,7 +67,7 @@ self.addEventListener("push", (event) => {
     data = { body: event.data?.text() };
   }
   event.waitUntil(
-    self.registration.showNotification(data.title ?? "Brightnest", {
+    self.registration.showNotification(data.title ?? "Veraset", {
       body: data.body ?? "",
       icon: "/icons/staff/192",
       badge: "/icons/staff/96",

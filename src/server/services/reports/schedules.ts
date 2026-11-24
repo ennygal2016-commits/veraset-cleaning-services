@@ -186,7 +186,7 @@ async function deliver(
         subject,
         body,
         cta: {
-          label: "Open in Brightnest",
+          label: "Open in Veraset",
           url: `${env.NEXT_PUBLIC_APP_URL}/admin/reports/${s.reportKey}?from=${range.from}&to=${range.to}`,
         },
         company,

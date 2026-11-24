@@ -48,8 +48,8 @@ export function OnMyWayButton({ job, className }: { job: AppJob; className?: str
           <DialogHeader>
             <DialogTitle>On your way to {job.client}?</DialogTitle>
             <DialogDescription>
-              We’ll text the client your arrival time from the Brightnest number. Access details
-              unlock once you’re on your way.
+              We’ll text the client your arrival time from the Veraset number. Access details unlock
+              once you’re on your way.
             </DialogDescription>
           </DialogHeader>
           <fieldset>

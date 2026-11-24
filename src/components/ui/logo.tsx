@@ -12,7 +12,7 @@ type LogoProps = {
   className?: string;
 };
 
-/** Sparkle mark (sun on a green rounded square) + "Brightnest" wordmark. */
+/** Sparkle mark (sun on a green rounded square) + "Veraset" wordmark. */
 export function Logo({ variant = "light", size = "md", markOnly, href, className }: LogoProps) {
   const content = (
     <>
@@ -25,7 +25,7 @@ export function Logo({ variant = "light", size = "md", markOnly, href, className
           markOnly && "sr-only",
         )}
       >
-        Brightnest
+        Veraset
       </span>
     </>
   );
@@ -33,7 +33,11 @@ export function Logo({ variant = "light", size = "md", markOnly, href, className
 
   if (href) {
     return (
-      <Link href={href} className={cn(classes, "min-h-11 rounded-lg")} aria-label="Brightnest home">
+      <Link
+        href={href}
+        className={cn(classes, "min-h-11 rounded-lg")}
+        aria-label="Veraset Cleaning Services home"
+      >
         {content}
       </Link>
     );

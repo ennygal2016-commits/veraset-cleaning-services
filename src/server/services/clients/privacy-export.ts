@@ -134,7 +134,7 @@ export async function collectClientData(clientId: string) {
   return {
     generatedAt: new Date().toISOString(),
     notice:
-      "Personal information Brightnest holds about this client (PIPEDA access request). Internal staff-only ticket notes are excluded.",
+      "Personal information Veraset holds about this client (PIPEDA access request). Internal staff-only ticket notes are excluded.",
     client: {
       number: client.number,
       name: client.displayName,

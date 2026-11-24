@@ -153,7 +153,7 @@ test.describe("quote form → Lead", () => {
     expect(lead?.slaDueAt).toBeTruthy();
     expect(await db.consentRecord.count({ where: { email, type: "CONTACT_REQUEST" } })).toBe(1);
     await expect
-      .poll(() => latestEmailLink("office@brightnest.test").catch(() => ""))
+      .poll(() => latestEmailLink("verasetcleaningservices@gmail.com").catch(() => ""))
       .toBeDefined();
     await db.consentRecord.deleteMany({ where: { email } });
     await db.lead.delete({ where: { id: lead!.id } });

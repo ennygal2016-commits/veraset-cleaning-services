@@ -13,7 +13,7 @@ import { listSegments } from "@/server/services/marketing/segments";
 export const metadata = { title: "Campaign" };
 
 const DEFAULT_BODY =
-  "Hi {{contact.firstName}},\n\nIt's been a while! Book a clean this month and we'll take care of the rest.\n\nThe Brightnest team";
+  "Hi {{contact.firstName}},\n\nIt's been a while! Book a clean this month and we'll take care of the rest.\n\nThe Veraset team";
 
 export default async function CampaignPage({ params }: { params: Promise<{ id: string }> }) {
   const user = await requirePermission("cms.edit", { resource: "/admin/marketing/campaigns" });

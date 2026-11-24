@@ -163,7 +163,7 @@ const shell = (title: string, body: string, cta: { url: string; label: string })
 <html lang="en"><body style="margin:0;background:#F5F8F7;font-family:Inter,Arial,sans-serif;color:#0B2230">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px">
 <table role="presentation" width="100%" style="max-width:520px;background:#FFFFFF;border-radius:20px;padding:32px">
-<tr><td><p style="font-size:20px;font-weight:700;margin:0 0 24px">Brightnest</p>
+<tr><td><p style="font-size:20px;font-weight:700;margin:0 0 24px">Veraset</p>
 <h1 style="font-size:24px;margin:0 0 12px">${title}</h1>
 <p style="font-size:16px;line-height:1.6;color:#3C5260;margin:0 0 24px">${body}</p>
 <a href="${cta.url}" style="display:inline-block;background:#0E7C66;color:#FFFFFF;text-decoration:none;font-weight:600;padding:14px 26px;border-radius:999px">${cta.label}</a>
@@ -174,13 +174,13 @@ export function magicLinkEmail(to: string, url: string): EmailMessage {
   return {
     to,
     tag: "magic-link",
-    subject: "Your Brightnest sign-in link",
+    subject: "Your Veraset sign-in link",
     html: shell(
-      "Sign in to Brightnest",
+      "Sign in to Veraset",
       "Use the button below to sign in. The link works once and expires in 15 minutes.",
       { url, label: "Sign in" },
     ),
-    text: `Sign in to Brightnest (link expires in 15 minutes):\n${url}\n\nIf you didn't ask for this, ignore this email.`,
+    text: `Sign in to Veraset (link expires in 15 minutes):\n${url}\n\nIf you didn't ask for this, ignore this email.`,
   };
 }
 
@@ -188,12 +188,12 @@ export function passwordResetEmail(to: string, url: string): EmailMessage {
   return {
     to,
     tag: "password-reset",
-    subject: "Reset your Brightnest password",
+    subject: "Reset your Veraset password",
     html: shell(
       "Reset your password",
       "Use the button below to choose a new password. The link works once and expires in 60 minutes.",
       { url, label: "Choose a new password" },
     ),
-    text: `Reset your Brightnest password (link expires in 60 minutes):\n${url}\n\nIf you didn't ask for this, ignore this email.`,
+    text: `Reset your Veraset password (link expires in 60 minutes):\n${url}\n\nIf you didn't ask for this, ignore this email.`,
   };
 }

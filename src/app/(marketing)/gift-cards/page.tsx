@@ -9,7 +9,7 @@ export const revalidate = 3600;
 export const metadata = pageMetadata({
   title: "Cleaning Gift Cards",
   description:
-    "Give the gift of a spotless home. Emailed instantly, redeemable on any Brightnest clean in Sudbury and surrounding communities.",
+    "Give the gift of a spotless home. Emailed instantly, redeemable on any Veraset clean in Sudbury and surrounding communities.",
   path: "/gift-cards",
 });
 

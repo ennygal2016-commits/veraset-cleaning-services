@@ -144,7 +144,7 @@ export async function inboundSms(m: InboundSms, now = new Date()): Promise<Inbou
     return { outcome: "duplicate" };
   const company = ((await db.setting.findUnique({ where: { key: "company.profile" } }))?.value ??
     {}) as { name?: string; phone?: string };
-  const name = company.name ?? "Brightnest";
+  const name = company.name ?? "Veraset";
   const kw = smsKeyword(m.body);
   if (kw === "STOP") {
     await recordSmsConsent(from, "WITHDRAWN", m.body.trim().toUpperCase());

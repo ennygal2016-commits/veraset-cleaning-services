@@ -30,7 +30,7 @@ export async function seedMarketing(
       {
         name: "Maria Santos",
         role: "Team lead",
-        bio: "Maria has led Brightnest teams in the east end since 2019 and trains every new cleaner on our checklists.",
+        bio: "Maria has led Veraset teams in the east end since 2019 and trains every new cleaner on our checklists.",
         status: "PUBLISHED",
         publishedAt: new Date(),
         sortOrder: 1,
@@ -74,7 +74,7 @@ export async function seedMarketing(
       name: "Win-back: spring refresh",
       subject: "{{contact.firstName}}, ready for another sparkling clean?",
       preheader: "Your next clean is a minute away",
-      body: "Hi {{contact.firstName}},\n\nIt's been a while since your last clean with us. Your old time slot might still be open: see your price and book in a minute.\n\nThe Brightnest team",
+      body: "Hi {{contact.firstName}},\n\nIt's been a while since your last clean with us. Your old time slot might still be open: see your price and book in a minute.\n\nThe Veraset team",
       ctaLabel: "Book a clean",
       ctaUrl: "/book",
       segmentId: segment.id,

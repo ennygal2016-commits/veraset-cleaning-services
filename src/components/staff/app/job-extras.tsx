@@ -106,7 +106,7 @@ export function AccessCard({ job, isToday }: { job: AppJob; isToday: boolean }) 
   );
 }
 
-/** Masked contact: the call/text goes through the Brightnest number; neither side sees the other's number. */
+/** Masked contact: the call/text goes through the Veraset number; neither side sees the other's number. */
 export function ContactClient({ job }: { job: AppJob }) {
   const [open, setOpen] = React.useState(false);
   const [body, setBody] = React.useState("");
@@ -136,7 +136,7 @@ export function ContactClient({ job }: { job: AppJob }) {
           <DialogHeader>
             <DialogTitle>Text {job.client}</DialogTitle>
             <DialogDescription>
-              Sent from the Brightnest number with your first name. Your own number stays private.
+              Sent from the Veraset number with your first name. Your own number stays private.
             </DialogDescription>
           </DialogHeader>
           <label className="flex flex-col gap-1.5 text-sm font-semibold text-ink-2">

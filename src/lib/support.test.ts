@@ -78,7 +78,7 @@ describe("email threading", () => {
   it("strips the quoted history", () => {
     expect(
       stripQuotedReply(
-        "Thanks, Tuesday is fine.\n\nOn Mon, Nov 16, 2026 at 9:00 AM Brightnest <support@x> wrote:\n> old text",
+        "Thanks, Tuesday is fine.\n\nOn Mon, Nov 16, 2026 at 9:00 AM Veraset <support@x> wrote:\n> old text",
       ),
     ).toBe("Thanks, Tuesday is fine.");
     expect(stripQuotedReply("Ok\r\n> quoted\r\nmore")).toBe("Ok\nmore");

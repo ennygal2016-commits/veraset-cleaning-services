@@ -1,4 +1,4 @@
-# Brightnest
+# Veraset Cleaning Services (Brightnest platform)
 
 Website and operations platform for a Toronto/GTA cleaning company: marketing site with online booking, client portal, admin back office and a cleaner PWA — one Next.js 15 app.
 
