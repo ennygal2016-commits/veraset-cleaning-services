@@ -50,7 +50,7 @@ export function SiteFooter() {
             >
               {site.phone.display}
             </a>
-            <p className="text-[15px] text-on-ink-muted">{site.email}</p>
+            <p className="text-[15px] break-all text-on-ink-muted">{site.email}</p>
             <p className="text-[15px] text-on-ink-muted">{site.hours}</p>
           </div>
         </div>

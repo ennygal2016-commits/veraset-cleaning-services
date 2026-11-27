@@ -46,9 +46,13 @@ export default async function ContactPage() {
           >
             <Phone aria-hidden className="size-5 text-sun" /> {site.phone.display}
           </a>
-          <p className="flex items-center gap-3 text-on-ink-muted">
-            <Mail aria-hidden className="size-5 text-sun" /> {site.email}
-          </p>
+          <a
+            href={`mailto:${site.email}`}
+            className="flex min-h-11 items-center gap-3 text-on-ink-muted hover:text-sun"
+          >
+            <Mail aria-hidden className="size-5 shrink-0 text-sun" />
+            <span className="min-w-0 break-all">{site.email}</span>
+          </a>
           <p className="flex items-center gap-3 text-on-ink-muted">
             <Clock aria-hidden className="size-5 text-sun" /> {site.hours}
           </p>
