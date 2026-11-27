@@ -142,5 +142,18 @@ export function priceCommercial(hours: number, teamSize: number, rateCents = 550
 
 export const postal = (fsa: string) =>
   `${fsa} ${int(1, 9)}${pick("ABCEGHJKLMNPRSTVWXYZ".split(""))}${int(1, 9)}`;
-export const phone = (area = pick(["705", "249", "705", "249", "705"])) =>
-  `+1${area}555${String(int(100, 199)).padStart(4, "0")}`;
+/**
+ * Fictional 555-01XX numbers on Sudbury area codes. Unique per seed run: inbound SMS is matched to a
+ * contact by its last 10 digits, so two demo contacts must never share a number.
+ */
+const usedPhones = new Set<string>();
+export const phone = (area?: string) => {
+  for (let tries = 0; ; tries++) {
+    if (tries > 5000) throw new Error("Seed ran out of unique demo phone numbers");
+    const n = `+1${area ?? pick(["705", "249", "683"])}555${String(int(100, 199)).padStart(4, "0")}`;
+    if (!usedPhones.has(n)) {
+      usedPhones.add(n);
+      return n;
+    }
+  }
+};

@@ -254,7 +254,8 @@ export const PAGES: Page[] = [
     slug: "terms",
     title: "Terms of service",
     seoTitle: "Terms of Service",
-    seoDescription: "Terms for booking cleaning services with Veraset.",
+    seoDescription:
+      "Terms for booking home and office cleaning with Veraset Cleaning Services in Greater Sudbury.",
     blocks: [
       legalNote,
       h("Bookings"),

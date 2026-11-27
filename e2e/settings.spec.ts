@@ -121,7 +121,13 @@ test("changing the bi-weekly discount changes the next booking quote and is audi
     data: { validTo: null },
   });
   expect(
-    (await page.request.post("/api/revalidate", { data: { tags: ["content:pricing"] } })).ok(),
+    (
+      await page.request.post("/api/revalidate", {
+        data: { tags: ["content:pricing"] },
+        // Cookie-authenticated writes must be same-origin (src/server/security/csrf.ts).
+        headers: { origin: new URL(page.url()).origin },
+      })
+    ).ok(),
   ).toBe(true);
 });
 
