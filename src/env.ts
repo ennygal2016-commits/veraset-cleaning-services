@@ -22,9 +22,12 @@ export const env = createEnv({
 
     // Core infrastructure
     DATABASE_URL: z.url(),
-    REDIS_URL: z.url(),
+    /** Optional: without it queues are skipped (no worker) and rate limits stay in memory. */
+    REDIS_URL: z.url().optional(),
     // Deployment marker + declared data regions (Canadian residency, src/lib/security/residency.ts)
     DEPLOY_ENV: z.enum(["local", "staging", "production"]).default("local"),
+    /** Set by Vercel ("1"). Its file system is read-only except the temp folder. */
+    VERCEL: optional,
     DATABASE_REGION: optional,
     REDIS_REGION: optional,
 

@@ -5,11 +5,13 @@
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { mkdir, writeFile } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 
 import { env } from "@/env";
 
-export const LOCAL_UPLOAD_DIR = path.join(process.cwd(), ".uploads");
+/** Local fallback folder. On Vercel only the temp folder is writable (and it is per instance). */
+export const LOCAL_UPLOAD_DIR = path.join(env.VERCEL ? os.tmpdir() : process.cwd(), ".uploads");
 
 export async function putPrivateObject(
   key: string,

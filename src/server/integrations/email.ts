@@ -6,6 +6,7 @@
  * React Email templates replace the inline HTML in Phase 17.
  */
 import { mkdir, writeFile } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 
 import { env } from "@/env";
@@ -33,7 +34,8 @@ export type EmailAttachment = {
 };
 const b64 = (c: string | Uint8Array) => Buffer.from(c).toString("base64");
 
-export const OUTBOX_DIR = path.join(process.cwd(), ".outbox");
+/** EMAIL_PROVIDER=console output. On Vercel only the temp folder is writable. */
+export const OUTBOX_DIR = path.join(env.VERCEL ? os.tmpdir() : process.cwd(), ".outbox");
 
 export type EmailResult = { messageId: string | null };
 

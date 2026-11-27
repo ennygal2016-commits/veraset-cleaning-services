@@ -6,7 +6,7 @@ import "server-only";
 
 import { Queue, type JobsOptions } from "bullmq";
 
-import { createRedis } from "@/server/redis";
+import { createRedis, redisConfigured } from "@/server/redis";
 
 export const NOTIFICATIONS_QUEUE = "notifications";
 
@@ -85,6 +85,7 @@ export async function enqueue<N extends keyof NotificationJobs>(
   data: NotificationJobs[N],
   opts: JobsOptions = {},
 ) {
+  if (!redisConfigured) return null; // no Redis on this host: nothing consumes the queue
   return withTimeout(queue().add(name, data, opts), `add ${name}`);
 }
 
@@ -107,6 +108,7 @@ export async function scheduleAbandonedReminders(data: Omit<AbandonedReminder, "
 }
 
 export async function cancelAbandonedReminders(key: string) {
+  if (!redisConfigured) return;
   await Promise.all(
     (["1h", "24h"] as const).map((stage) =>
       withTimeout(queue().remove(abandonedId(key, stage)), `remove ${stage}`),

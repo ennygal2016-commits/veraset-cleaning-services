@@ -254,6 +254,12 @@ Four surfaces in ONE Next.js app:
 - OneDrive: `next build` can fail with EINVAL/EBUSY on .next or node_modules files (sync locks) — delete .next and retry. Playwright runs against `pnpm dev` compile routes on first visit; warm routes or expect slow first tests
 - Python on Windows writes CRLF in text mode — edit files with the Edit tool or binary-safe writes; `prettier --check .` must stay clean
 
+## Deployment (Vercel)
+- Repo github.com/ennygal2016-commits/veraset-cleaning-services (public), branch main; Vercel builds with `vercel-build` = prisma migrate deploy + next build, so DATABASE_URL must be set in Vercel (build pre-renders marketing pages from the DB). Required env: DATABASE_URL, AUTH_SECRET, ENCRYPTION_KEY, NEXT_PUBLIC_APP_URL, AUTH_URL, AUTH_TRUST_HOST=true; a filled copy of the generated secrets is in the git-ignored .env.vercel
+- REDIS_URL is optional (redisConfigured in server/redis.ts): without it enqueue() is a no-op, rate limits use MemoryStore per instance, /api/health skips Redis. The BullMQ worker (reminders, dunning, plan generation, sweeps) can't run on Vercel — host it separately (pnpm worker:start) with the same DATABASE_URL + REDIS_URL
+- Vercel's file system is read-only: VERCEL=1 moves the .outbox/.uploads fallbacks to the temp folder (ephemeral). Real uploads need S3_BUCKET; real email needs Postmark/Resend. bullmq is in serverExternalPackages (avoids @valkey/valkey-glide resolve warnings)
+- Don't set DEPLOY_ENV=production until DB/Redis/S3 are in Canada (residency check refuses start-up). Montréal function region = yul1 (project settings)
+
 ## Domain rules
 
 - Service zones by postal-code prefix (FSA, e.g. P3A) and/or polygon; booking only inside active zones. Seed zones: SUD-N P3A/P3B, SUD-C P3C/P3E/P3G, VAL P3N/P3P, LIV P3Y, GAR P3L, RUR P0M (rural: Chelmsford, Azilda, Copper Cliff, Coniston, Capreol). Tests book in P3A

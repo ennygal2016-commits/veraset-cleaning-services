@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { db } from "@/server/db";
-import { getRedis } from "@/server/redis";
+import { getRedis, redisConfigured } from "@/server/redis";
 import { getHealthReport } from "@/server/services/health";
 
 export const dynamic = "force-dynamic";
@@ -16,6 +16,7 @@ export async function GET() {
         throw new Error(`Database encoding is ${row?.server_encoding}; it must be UTF8`);
     },
     redis: async () => {
+      if (!redisConfigured) return; // optional: not configured on this host
       const redis = getRedis();
       if (redis.status === "wait" || redis.status === "end") await redis.connect();
       const pong = await redis.ping();

@@ -19,7 +19,13 @@ const withSerwist = withSerwistInit({
 
 const nextConfig: NextConfig = {
   // Native module / Node-only renderer — load from node_modules at runtime instead of bundling.
-  serverExternalPackages: ["@node-rs/argon2", "@react-pdf/renderer", "@sentry/node"],
+  serverExternalPackages: [
+    "@node-rs/argon2",
+    "@react-pdf/renderer",
+    "@sentry/node",
+    // BullMQ has optional drivers (@valkey/valkey-glide) webpack can't resolve; load it from node_modules.
+    "bullmq",
+  ],
   experimental: {
     // forbidden() / unauthorized() → app/forbidden.tsx with HTTP 403 / 401.
     authInterrupts: true,

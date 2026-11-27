@@ -11,8 +11,11 @@ export const redisOptions: RedisOptions = {
   enableReadyCheck: true,
 };
 
+/** False on hosts without Redis (e.g. a Vercel preview): queues are skipped, limits stay in memory. */
+export const redisConfigured = Boolean(env.REDIS_URL);
+
 export function createRedis(overrides: RedisOptions = {}): Redis {
-  return new Redis(env.REDIS_URL, { ...redisOptions, ...overrides });
+  return new Redis(env.REDIS_URL ?? "redis://localhost:6379", { ...redisOptions, ...overrides });
 }
 
 // App-side singleton (not for BullMQ workers, which need their own connections).

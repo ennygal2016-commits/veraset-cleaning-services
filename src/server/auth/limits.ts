@@ -3,22 +3,29 @@ import { Redis } from "ioredis";
 
 import { env } from "@/env";
 
-import { createRateLimiter, FallbackStore, RedisStore } from "./rate-limit";
+import { createRateLimiter, FallbackStore, MemoryStore, RedisStore } from "./rate-limit";
 
-const globalForLimits = globalThis as unknown as { rateLimitStore?: FallbackStore };
+const globalForLimits = globalThis as unknown as {
+  rateLimitStore?: FallbackStore | MemoryStore;
+};
 
 export function sharedRateLimitStore() {
-  if (!globalForLimits.rateLimitStore) {
-    const redis = new Redis(env.REDIS_URL, {
-      lazyConnect: true,
-      enableOfflineQueue: false, // fail fast instead of queueing while disconnected
-      maxRetriesPerRequest: 0,
-      connectTimeout: 1000,
-      retryStrategy: (times) => Math.min(times * 1000, 30_000),
-    });
-    redis.on("error", () => {}); // surfaced through FallbackStore's single log line
-    globalForLimits.rateLimitStore = new FallbackStore(new RedisStore(redis));
+  if (globalForLimits.rateLimitStore) return globalForLimits.rateLimitStore;
+  const url = env.REDIS_URL;
+  if (!url) {
+    // No Redis on this host: limits are kept per instance. Set REDIS_URL to share them.
+    globalForLimits.rateLimitStore = new MemoryStore();
+    return globalForLimits.rateLimitStore;
   }
+  const redis = new Redis(url, {
+    lazyConnect: true,
+    enableOfflineQueue: false, // fail fast instead of queueing while disconnected
+    maxRetriesPerRequest: 0,
+    connectTimeout: 1000,
+    retryStrategy: (times: number) => Math.min(times * 1000, 30_000),
+  });
+  redis.on("error", () => {}); // surfaced through FallbackStore's single log line
+  globalForLimits.rateLimitStore = new FallbackStore(new RedisStore(redis));
   return globalForLimits.rateLimitStore;
 }
 
