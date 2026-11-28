@@ -22,8 +22,9 @@ async function office(page: Page) {
   return user;
 }
 
-const today = () =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto" }).format(new Date());
+const ymd = (d: Date) =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto" }).format(d);
+const today = () => ymd(new Date());
 
 test("drag an unassigned job onto a cleaner with time off → warning → publish → cleaner notified", async ({
   page,
@@ -39,12 +40,13 @@ test("drag an unassigned job onto a cleaner with time off → warning → publis
       status: "CONFIRMED",
       assignments: { none: {} },
       pricingSnapshot: { equals: { source: "seed" } },
-      serviceDate: new Date(today()), // today's queue (Job.serviceDate = Toronto calendar day)
+      // The seed's demo day (today before 9 am, else the next open day): same day as the time off.
+      serviceDate: new Date(ymd(off.startsAt)),
     },
     orderBy: { windowStart: "asc" },
   });
   await office(page);
-  await page.goto(`/admin/schedule?date=${today()}`);
+  await page.goto(`/admin/schedule?date=${ymd(off.startsAt)}`);
   const row = page.locator(`[data-lane="row:${off.staffId}"]`);
   await expect(row.locator("[data-time-off]")).toBeVisible({ timeout: 60_000 });
   const card = page.locator(`[data-queue-job="${queueJob.id}"]`);

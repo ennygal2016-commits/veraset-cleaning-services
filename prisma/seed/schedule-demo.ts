@@ -1,12 +1,14 @@
 /**
  * Dispatch demo (runs last): map coordinates for every property (near its city, deterministic),
- * two unassigned visits today for the queue, a cleaner with approved time off today (to see the
+ * two unassigned visits on the demo day for the queue, a cleaner with approved time off that day (to see the
  * conflict warning), and the open-shift setting. Also logs a creation event for seeded jobs so the
  * job timeline isn't empty.
  */
 import type { PrismaClient } from "@prisma/client";
 
-import { torontoAt, torontoToday } from "./util";
+import { formatInTimeZone } from "date-fns-tz";
+
+import { dayOfWeek, shiftDay, torontoAt, torontoToday, TZ } from "./util";
 
 /** Stable pseudo-random offset in [-1, 1] from a uuid. */
 const jitter = (id: string, salt: number) => {
@@ -31,7 +33,14 @@ export async function seedScheduleDemo(db: PrismaClient) {
     });
   }
 
-  const today = torontoToday();
+  // Demo day: today until 9 am, else the next open day, so the 10:00/13:00 queue visits are still
+  // upcoming (the staff app asks to acknowledge only visits from 3 h ago onwards).
+  const now = new Date();
+  let today = torontoToday(now);
+  if (Number(formatInTimeZone(now, TZ, "H")) >= 9) {
+    today = shiftDay(today, 1);
+    if (dayOfWeek(today) === 0) today = shiftDay(today, 1); // closed Sundays
+  }
   const dayStart = torontoAt(today, 0);
   const dayEnd = torontoAt(today, 24 * 60);
 
