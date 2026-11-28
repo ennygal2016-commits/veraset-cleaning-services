@@ -260,6 +260,11 @@ Four surfaces in ONE Next.js app:
 - Vercel's file system is read-only: VERCEL=1 moves the .outbox/.uploads fallbacks to the temp folder (ephemeral). Real uploads need S3_BUCKET; real email needs Postmark/Resend. bullmq is in serverExternalPackages (avoids @valkey/valkey-glide resolve warnings)
 - Don't set DEPLOY_ENV=production until DB/Redis/S3 are in Canada (residency check refuses start-up). Montréal function region = yul1 (project settings)
 
+## Running e2e on this PC
+- Run Playwright from a clone outside OneDrive (C:\Users\ennyg\AppData\Local\Brightnest\e2e: git pull, copy .env, pnpm install) with `NODE_OPTIONS=--max-old-space-size=8192 pnpm dev --port 3100` and E2E_BASE_URL=http://localhost:3100. In the OneDrive folder the dev server's memory restarts hit EINVAL readlink on .next and die
+- Dev-mode first compiles take 10–25 s, so 10 s URL waits after sign-in can time out on a cold or just-restarted server; rerun the file before treating it as a bug. Keep the PC awake (SetThreadExecutionState) for long runs
+- Reseed before schedule/staff-app/staff specs (they consume demo visits). Dispatch demo day (schedule-demo.ts) = today before 9 am Toronto, else the next open day
+
 ## Domain rules
 
 - Service zones by postal-code prefix (FSA, e.g. P3A) and/or polygon; booking only inside active zones. Seed zones: SUD-N P3A/P3B, SUD-C P3C/P3E/P3G, VAL P3N/P3P, LIV P3Y, GAR P3L, RUR P0M (rural: Chelmsford, Azilda, Copper Cliff, Coniston, Capreol). Tests book in P3A
