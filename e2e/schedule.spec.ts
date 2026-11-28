@@ -39,6 +39,7 @@ test("drag an unassigned job onto a cleaner with time off → warning → publis
       status: "CONFIRMED",
       assignments: { none: {} },
       pricingSnapshot: { equals: { source: "seed" } },
+      serviceDate: new Date(today()), // today's queue (Job.serviceDate = Toronto calendar day)
     },
     orderBy: { windowStart: "asc" },
   });

@@ -221,8 +221,11 @@ export async function seedJobs(db: PrismaClient, ctx: Ctx): Promise<SeedJob[]> {
       date,
       minute,
       frequency: isBiz && client.type === "COMMERCIAL" ? "CUSTOM" : "ONE_TIME",
-      team:
-        service === "post-construction-cleaning"
+      // Today's forced live states go to Teams B/C: Team A (Maria + Ana) runs the staff-app demo
+      // visits (staff-app-demo.ts) and must not already be checked in somewhere else.
+      team: forced
+        ? pick(["Team B", "Team C"])
+        : service === "post-construction-cleaning"
           ? "Team A"
           : client.type === "AIRBNB_HOST"
             ? "Team C"

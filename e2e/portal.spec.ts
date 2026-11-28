@@ -47,7 +47,9 @@ async function priyaJob(
     include: { plans: true },
   });
   const src = await db.job.findFirstOrThrow({
-    where: { clientId: client.id, status: { in: ["PAID", "INVOICED", "SCHEDULED"] } },
+    // A finished visit with photos + checklist, so the copied job has a full report.
+    where: { clientId: client.id, status: { in: ["PAID", "INVOICED"] }, photos: { some: {} } },
+    orderBy: { windowStart: "desc" },
     include: { checklistResults: true, photos: true },
   });
   const start = new Date(Date.now() + days * 86_400_000);
